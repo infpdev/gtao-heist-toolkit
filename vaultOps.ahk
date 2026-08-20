@@ -29,6 +29,7 @@ global vaultOps := true
 #Include <ahk2py_socket>
 #Include <ahk2dc_socket>
 #Include <commonFuncs>
+#Include <commonNoSaveFuncs>
 
 ; vaultOps scripts
 #Include <scripts\Fingerprint>
@@ -176,7 +177,7 @@ Init() {
     ; Kill GTA button
     killBtn := guiApp.AddPicture("x" ((width - btnW - 120 / scale) / scale) " y" 7 / scale " w" btnW " h" btnW " +0x4",
     staticFolder "\kill_gta.png")
-    killBtn.OnEvent("Click", (*) => (KillGta()))
+    killBtn.OnEvent("Click", KillGtaForVaultOps)
 
     guiApp.AddPicture("x" ((width - btnW - 87 / scale) / scale) " y" 7 / scale " w" 3 " h" btnW " +0x4",
     staticFolder "\separator.png")
@@ -184,7 +185,7 @@ Init() {
     ; Close button
     xBtn := guiApp.AddPicture("x" ((width - btnW - 71 / scale) / scale) " y" 7 / scale " w" btnW " h" btnW " +0x4",
     staticFolder "\exit.png")
-    xBtn.OnEvent("Click", (*) => (ExitApp()))
+    xBtn.OnEvent("Click", SafeExitScript)
 
     dragBtn := guiApp.AddPicture("x" ((width - btnW - 40 / scale) / scale) " y" 7 / scale " w" btnW " h" btnW + 2 " +0x4",
     staticFolder "\drag.png")
@@ -540,6 +541,7 @@ Init() {
 
     ForceForeground(guiApp)
     FocusGtaIfRunning()
+    StartUpWipeOutCheck()
 
     UpdateGlobalStatus(false)
 
@@ -895,13 +897,16 @@ Init() {
 
         global hackMode, fingerprintMode, scriptsEnabled, ledgeGrabEnabled, noSave, manualKey, noSaveKey, ledgeGrabKey,
             autoHackKey, resetKey, hackInProgress, heist, unsupportedResolution,
-            ledgeGrabInProgress
+            ledgeGrabInProgress, wipeOutCheckRequired
 
         global readableAutoHackKey, readableManualKey, readableResetKey,
             readableNoSaveKey, readableLedgeGrabKey, readableScriptsKey
 
         ; noSaveText := noSave ? "NoSave enabled" : "NoSave disabled"
-        noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
+        if (wipeOutCheckRequired)
+            noSaveText := "Press " readableNoSaveKey " to check heist wipeout status"
+        else
+            noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
 
         ledgeGrabText := ledgeGrabEnabled ? "`nPress " readableLedgeGrabKey " to " (ledgeGrabInProgress ? "stop" :
             "initiate") " Ledge Grab" : ""
@@ -1074,10 +1079,10 @@ Init() {
             FocusGtaIfRunning()
     }
 
-    ToggleNoSaveStatus(*) {
+    ToggleNoSaveStatus(param1 := '', param2 := '', autoToggle := false) {
         global noSave, picNoSave, iniFile, scriptsEnabled
 
-        if (cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
+        if (!autoToggle && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
             return
         }
 
@@ -1204,6 +1209,24 @@ Init() {
     }
 }
 ; ⏐==========================================================================================================⏐
+
+KillGtaForVaultOps(*) {
+    res := KillGta()
+    killAndResetSuccess := res[1] && res[2]
+    if (killAndResetSuccess) {
+        wipeOutCheckRequired := false
+        UpdateGlobalStatus(false)
+    }
+}
+
+SafeExitScript(*) {
+    if (wipeOutCheckRequired && isGtaRunning()) {
+        shouldExit := ShowExitWhileWipeoutStateWarning()
+        if (!shouldExit)
+            return
+    }
+    ExitApp()
+}
 
 CleanUpVaultOps(*) {
     global isShuttingDown, reloading

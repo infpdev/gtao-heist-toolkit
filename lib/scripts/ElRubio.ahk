@@ -11,6 +11,8 @@ class ElRubioSolver {
     mode := "idle"
     scrW := A_ScreenWidth
     scrH := A_ScreenHeight
+    visibleWidth := 0
+    widthOffset := 0
 
     delay := 0
     prevFoundPixel := 0
@@ -35,6 +37,9 @@ class ElRubioSolver {
 
         this.fnMainLoop := ObjBindMethod(this, "MainLoop")
         this.fnCheckFalsePositive := ObjBindMethod(this, "CheckFalsePositive")
+
+        this.visibleWidth := this.scrH * (16 / 9)
+        this.widthOffset := (this.scrW - this.visibleWidth) / 2
 
         this.Idle()
     }
@@ -144,6 +149,8 @@ class ElRubioSolver {
         if (this.isShuttingDown)
             return
 
+        this.clearAll()
+
         SetTimer this.fnMainLoop, 0
         SetTimer this.fnCheckFalsePositive, 0
         this.mode := "auto"
@@ -183,6 +190,10 @@ class ElRubioSolver {
                 CustomTooltip("Rubio Anchor (opencv)", 0, 0, 18)
 
             res := GetResFromOpenCV(OpenCVCmd.CAYO)
+            ; Stop execution to avoid stale tooltips on the screen
+            if (this.isShuttingDown)
+                return
+
             if (res = OpenCVCmd.ERRMSG || res = "" || !res)
                 return false
 
@@ -333,7 +344,7 @@ class ElRubioSolver {
         static gapH := 10 / 1080
         static rectH := 65 / 1080
 
-        x := this.scrW * 0.15
+        x := this.visibleWidth * 0.15 + this.widthOffset
 
         loop 8
             ToolTip("", , , A_Index)

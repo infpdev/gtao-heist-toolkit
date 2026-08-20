@@ -21,6 +21,15 @@ EnsureSettingsFile()
  */
 global noSave := 0
 
+; Boolean state for whether the NoSave patch note has been shown
+global NoSavePatchNoteShown := IniRead(iniFile, "Options", "NoSavePatchNoteShown", false)
+
+; Boolean state for whether the Wipeout state feature note has been shown
+global WipeoutPatchNoteShown := IniRead(iniFile, "Options", "WipeoutPatchNoteShown", false)
+
+; Boolean state for whether the script should automatically toggle NoSave when the heist wipeout state changes
+global AutoNoSave := IniRead(iniFile, "Options", "AutoNoSave", false)
+
 /** @vaultOps
  *  Boolean state for whether the main scripts are enabled, can be toggled with the assigned hotkey<br>
  * Resets to false on exit.
@@ -166,7 +175,9 @@ CreateDefaultSettings() {
         . "; Vertical offset (in pixels) applied to the tooltip from the selected anchor position`n"
         . "ToolTipYOffset=0`n"
         . "; Shows a green NoSave tooltip while NoSave is enabled.`n"
-        . "NoSaveTooltip=1`n`n"
+        . "NoSaveTooltip=1`n"
+        . "; Tries to toggle NoSave automatically when the heist wipeout state changes.`n"
+        . "AutoNoSave=0`n`n"
         . "; ---------------------------`n"
         . "; The hotkeys are in canonical format: vkHHscSSS (e.g., vkDDsc01B for Right Bracket key)`n"
         . "; Please use the vaultOps GUI to change these hotkeys,`n"

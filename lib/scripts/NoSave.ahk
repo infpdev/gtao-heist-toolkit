@@ -1,22 +1,15 @@
-#Requires AutoHotkey v2.0
-
-global NOSAVE_RULE_NAME := "123456"
-global NOSAVE_REMOTE_IP := "192.81.241.171"
-
-if !A_IsAdmin {
-    Run('*RunAs "' A_ScriptFullPath '"')
-    if (A_LastError != 0) {
-        MsgBox "This script requires administrator privileges! Please run it again with the correct privileges.",
-            "Error", 48
-    }
-    ExitApp
-}
-
 ; =================================================================================================⏐
 ; ================================== Shared functions start here ==================================⏐
 ; =================================================================================================⏐
 {
     global forMode := ""
+
+    SafeSetVar(&wipeOutCheckRequired, false)
+    SafeSetVar(&prevSafeToReplay, true)
+    SafeSetVar(&heistInWipeoutState, 0)
+
+    global NOSAVE_RULE_NAME := "123456"
+    global NOSAVE_REMOTE_IP := "192.81.241.171"
 
     OnExit(AppExit)
 
@@ -31,14 +24,32 @@ if !A_IsAdmin {
 
     ; Enables the NoSave firewall rule and returns true when it is active.
     EnableNoSaveMode(*) {
-        global NOSAVE_RULE_NAME, NOSAVE_REMOTE_IP, forMode
+        global NoSavePatchNoteShown, prevSafeToReplay
+        global NOSAVE_RULE_NAME, NOSAVE_REMOTE_IP, forMode, wipeOutCheckRequired
+
+        wasSafe := prevSafeToReplay
+        isSafe := IsSafeToReplay(, !wasSafe)
+
+        if (!isSafe && !wasSafe) {
+            wipeOutCheckRequired := true
+            return false
+        }
+
+        if (wipeOutCheckRequired) {
+            wipeOutCheckRequired := false
+            ShowNoSaveTooltip(false, , true)
+            UpdateGlobalStatus(false)
+            ShowCenteredNoSaveTooltip "Safe to replay heists, enjoy :]", 17
+            SetTimer () => CustomTooltip("", , , 17), -3000
+            return false
+        }
+
         fwPolicy := GetFirewallPolicy()
         if !fwPolicy {
             ; IniWrite(false, iniFile, "Options", "NoSave") ; Not needed, main app stores it in memory.
             return false
         }
 
-        NoSavePatchNoteShown := IniRead(iniFile, "Options", "NoSavePatchNoteShown", false)
         if (!NoSavePatchNoteShown) {
             shouldEnableNoSave := ShowNoSaveTutorialPrompt()
             IniWrite(1, iniFile, "Options", "NoSavePatchNoteShown")
@@ -62,7 +73,7 @@ if !A_IsAdmin {
             if (InStr(err.Message, "0x80070002")) {
                 errMsg(
                     "Failed to enable NoSave.`n`n"
-                    . "This may be caused by an Epic Games game running Easy Anti-Cheat. "
+                    . "This may be caused by a game running Easy Anti-Cheat. "
                     . "Please close the game and try again."
                 )
             }
@@ -98,7 +109,19 @@ if !A_IsAdmin {
 
     ; Removes the NoSave firewall rule and returns true when it is gone.
     DisableNoSaveMode(*) {
-        global NOSAVE_RULE_NAME, forMode
+        global NOSAVE_RULE_NAME, forMode, wipeOutCheckRequired := false
+
+        isSafe := IsSafeToReplay(, false)
+
+        if (isSafe)
+            wipeOutCheckRequired := false
+        else {
+            shouldDisable := ShowNoSaveToggleWarning_ShouldDisableNoSave(!isShuttingDown)
+            if (!shouldDisable)
+                return false
+            wipeOutCheckRequired := true
+        }
+
         fwPolicy := GetFirewallPolicy()
         if !fwPolicy {
             ; IniWrite(true, iniFile, "Options", "NoSave") ; Not needed, main app stores it in memory.
@@ -208,8 +231,8 @@ if !A_IsAdmin {
         fwPolicy := GetFirewallPolicy()
         if IsFirewallOnActiveProfile() {
             if (!isJustAToggle) {
-                ShowCenteredToolTip("Firewall check passed :]")
-                SetTimer () => CustomTooltip("", , , 10), -2000
+                ShowCenteredNoSaveTooltip("Firewall check passed :]", 17)
+                SetTimer () => CustomTooltip("", , , 17), -2000
                 CleanupLegacyDuplicateRules()
             }
             return true ; Already on, do nothing
@@ -227,7 +250,7 @@ if !A_IsAdmin {
 
         Sleep 300
         if IsFirewallOnActiveProfile() {
-            ShowCenteredToolTip("Firewall check passed :]", 17)
+            ShowCenteredNoSaveTooltip("Firewall check passed :]", 17)
             SetTimer () => CustomTooltip("", , , 17), -2000
 
             return true
@@ -257,8 +280,11 @@ if !A_IsAdmin {
         return false
     }
 
-    ; Optional cleanup: finds rules blocking the same IP as ours (legacy/faulty/conflicting).
-    ; Only removes if user explicitly chooses to. Safe to remove this entire function without side effects.
+    /**
+     * @description Cleans up legacy or conflicting firewall rules that block the same IP as the NoSave rule.
+     * Only removes if user explicitly chooses to. Safe to remove this entire function without side effects.
+     * @returns {void}
+     */
     CleanupLegacyDuplicateRules() {
         global NOSAVE_RULE_NAME, NOSAVE_REMOTE_IP
         fwPolicy := GetFirewallPolicy()
@@ -295,12 +321,18 @@ if !A_IsAdmin {
         }
     }
 
-    ShowNoSaveTooltip(show := true, skipDisabled := false) {
-        global isShuttingDown, noSaveTooltip, forMode
+    /**
+     * @description Displays a tooltip indicating the current NoSave status. Shows wipeout check pending message when NoSave is disabled, unless skipDisabled is true.
+     * @param {boolean} enabled - True if NoSave is enabled, false if disabled.
+     * @param {boolean} skipDisabled - Optional. If true, skips showing the tooltip when NoSave is disabled. Defaults to false.
+     * @param {boolean} clear - Optional. If true, clears any existing NoSave tooltip. Defaults to false.
+     */
+    ShowNoSaveTooltip(enabled := true, skipDisabled := false, clear := false) {
+        global isShuttingDown, noSaveTooltip, forMode, wipeOutCheckRequired
         static noSaveTooltipGui := ""
         static disabledAt := 0
 
-        if (isShuttingDown || (!show && skipDisabled))
+        if (isShuttingDown || (!enabled && skipDisabled))
             return
 
         if (!noSaveTooltip) {
@@ -309,18 +341,30 @@ if !A_IsAdmin {
                 noSaveTooltipGui := ""
             }
 
-            if (show) {
+            if (enabled) {
                 forMode := "enabled"
-                ShowCenteredToolTip("NoSave enabled [Works]", 17)
+                ShowCenteredNoSaveTooltip("NoSave enabled [Works]", 17)
                 SetTimer () => clearNoSaveToolTip("enabled"), -2000
             } else {
                 if (!noSave)
                     return
 
-                forMode := "disabled"
-                ShowCenteredToolTip("NoSave disabled", 17)
-                SetTimer () => clearNoSaveToolTip("disabled"), -2000
+                if (wipeOutCheckRequired)
+                    ShowCenteredNoSaveTooltip("NoSave disabled [Wipeout check pending]", 17)
+                else {
+                    ShowCenteredNoSaveTooltip("NoSave disabled", 17)
+                    forMode := "disabled"
+                    SetTimer () => clearNoSaveToolTip("disabled"), -2000
+                }
+
             }
+            return
+        }
+
+        ToolTip("", , , 17)
+
+        if (clear) {
+            DestroyNosaveTooltipInstant()
             return
         }
 
@@ -332,8 +376,16 @@ if !A_IsAdmin {
             disabledAt := 0
         }
 
+        DestroyNosaveTooltipInstant() {
+            if (noSaveTooltipGui) {
+                noSaveTooltipGui.Destroy()
+                noSaveTooltipGui := ""
+            }
+            disabledAt := 0
+        }
+
         if (noSaveTooltipGui) {
-            if !show {
+            if !enabled && !wipeOutCheckRequired {
                 disabledAt := A_TickCount
                 SetTimer(() => DestroyNosaveTooltip(), -2000)
             } else {
@@ -344,13 +396,14 @@ if !A_IsAdmin {
             noSaveTooltipGui := ""
         }
 
-        NoSaveText := show ? "NoSave enabled" : "NoSave disabled"
+        NoSaveText := enabled ? "NoSave enabled" : (wipeOutCheckRequired ? "NoSave disabled [Wipeout check pending]" :
+            "NoSave disabled")
 
         noSaveTooltipGui := Gui("+AlwaysOnTop -Caption +E0x08000000 +ToolWindow")
         fontSize := GetFontSizeBasedOnScreenHeight()
         noSaveTooltipGui.SetFont("s" fontSize, "Yu Gothic UI Bold")
         noSaveTooltipGui.AddText("-Wrap", NoSaveText)
-        noSaveTooltipGui.BackColor := show ? "c6d9c6d" : "ccf2e2e"
+        noSaveTooltipGui.BackColor := enabled ? "c6d9c6d" : (wipeOutCheckRequired ? "ccf6e2e" : "cce2e2e")
 
         noSaveTooltipGui.Show("NA NoActivate AutoSize y0")
 
@@ -358,6 +411,15 @@ if !A_IsAdmin {
 
         MakeGuiClickThroughAndTransparentAndRounded(noSaveTooltipGui.Hwnd, 220, true)
 
+    }
+
+    ShowCenteredNoSaveTooltip(text, id := 10, y := 0) {
+        static noSaveOffset := 0
+        global noSave, noSaveTooltip
+
+        noSaveOffset := (noSave && noSaveTooltip) ? 40 : 0
+
+        ShowCenteredToolTip(text, id, y + noSaveOffset)
     }
 
     ; Handles the Alt+F4 hotkey to warn the user about NoSave mode and prevent accidental saves.
@@ -445,34 +507,84 @@ if !A_IsAdmin {
         return result
     }
 
-    DeleteNewestPCSettingsBin() {
-        process := WinGetProcessName("A")
-        basePath := A_MyDocuments "\Rockstar Games\"
+    ; Checks if the heist is safe to replay by reading the wipeout flag from the PC_Settings.bin file.
+    StartUpWipeOutCheck() {
+        global wipeOutCheckRequired := true, AutoNoSave
 
-        if InStr(StrLower(process), "enhanced")
-            searchPath := basePath "GTAV Enhanced\Profiles\*\pc_settings.bin"
+        if (IsSafeToReplay(, , , true))
+            wipeOutCheckRequired := false
         else
-            searchPath := basePath "GTA V\Profiles\*\pc_settings.bin"
+            wipeOutCheckRequired := true
 
-        newestFile := ""
-        newestTime := ""
+        TogglePCSettingsWatcher(AutoNoSave)
+        UpdateGlobalStatus(false)
+    }
 
-        loop files searchPath, "F" {
-            if (!newestFile || A_LoopFileTimeModified > newestTime) {
-                newestFile := A_LoopFileFullPath
-                newestTime := A_LoopFileTimeModified
-            }
-        }
-
-        if (!newestFile)
-            return false
+    /**
+     * @description Checks if it is safe to replay heists by reading the wipeout flag from the PC_Settings.bin file.
+     * @param {number} gtaType - Optional parameter to specify the GTA type (0 = auto-detect, LEGACY, ENHANCED). Defaults to 0.
+     * @param {boolean} showWarning - Optional parameter to determine whether to show a warning message if not safe. Defaults to true.
+     * @param {boolean} skipModification - Optional parameter to determine whether to skip modifying the prevSafeToReplay variable. Defaults to false.
+     * @param {boolean} startUpCheck - Optional parameter to show a different warning message. Defaults to false.
+     * @returns {boolean} True if it is safe to replay heists, false otherwise.
+     */
+    IsSafeToReplay(gtaType := 0, showWarning := true, skipModification := false, startUpCheck := false) {
+        global WipeoutPatchNoteShown, wipeOutCheckRequired, prevSafeToReplay, heistInWipeoutState
 
         try {
-            MsgBox "Deleting the newest pc_settings.bin file:`n" newestFile, "NoSave Cleanup", 48
-            FileDelete(newestFile)
+            binFilePath := GetLatestBin(gtaType)
+
+            file := FileOpen(binFilePath, "r")
+            if !file
+                return false
+
+            file.Seek(0x58C, 0)
+
+            buf := Buffer(1)
+            file.RawRead(buf, 1)
+            file.Close()
+
+            heistInWipeoutState := NumGet(buf, 0, "UChar")
+            isSafe := heistInWipeoutState = 0
+
+            if (!isSafe && showWarning) {
+
+                ; MsgBox WipeoutPatchNoteShown
+                if (!WipeoutPatchNoteShown) {
+                    ShowWipeoutTutorialPrompt()
+                    IniWrite(1, iniFile, "Options", "WipeoutPatchNoteShown")
+                }
+
+                if (!isGtaRunning()) {
+                    resetSucces := ResetHeistFlag()
+                    if (resetSucces) {
+                        isSafe := true
+                        ShowCenteredNoSaveTooltip "Heist wipeout state reset successful :]", 17
+                        SetTimer () => CustomTooltip("", , , 17), -3000
+                    }
+                } else {
+                    res := ShowWipeoutWarning(startUpCheck)
+                    resetSuccess := res[1] && res[2]
+                    if (resetSuccess) {
+                        isSafe := true
+                        ; wipeOutCheckRequired := false
+                        UpdateGlobalStatus(false)
+                    }
+                }
+            }
+
+            if (!skipModification)
+                prevSafeToReplay := isSafe
+
+            return isSafe
+
+        } catch as err {
+            if (debug)
+                MsgBox err.Message
+            else if (showWarning)
+                MsgBox "Failed to check heist state. Please close the game and delete PC_Settings.bin file from the documents folder manually.",
+                    "Error", 48
             return true
-        } catch {
-            return false
         }
     }
 
@@ -495,6 +607,8 @@ if !A_IsAdmin {
         if FileExist(iniFile) {
             DisableNoSaveMode()
         }
+        if (!isGtaRunning())
+            try ResetHeistFlag()
         CustomTooltip("", , , 17)
     }
 

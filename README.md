@@ -167,7 +167,7 @@ Provided as-is, with no guarantees.
 ## Quick Start
 
 > 🔍 VirusTotal scan (for transparency only. AutoHotkey automation tools are commonly flagged by heuristic engines):
-> https://www.virustotal.com/gui/file/92b9e15476b4a55114ebb839e75f18d6923b03ea2973f56933cd74222b678158
+> https://www.virustotal.com/gui/file/ed9b83e50984c902f1f78807b2124ec971e3ae27dfcbb309072eee142d78367f
 
 
 <p align="center">

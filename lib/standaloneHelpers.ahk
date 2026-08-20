@@ -1,6 +1,7 @@
 #Include updateCheck.ahk
 #Include initHotkeys.ahk
 #Include commonFuncs.ahk
+#Include commonNoSaveFuncs.ahk
 #Include scripts\NoSave.ahk
 #Include sharedCanonicalHelpers.ahk
 #Include ahk2py_socket.ahk
@@ -18,7 +19,7 @@ SetMouseDelay -1
 SetBatchLines := -1
 
 global scrW := A_ScreenWidth, scrH := A_ScreenHeight
-global hackMode := "idle", hackInProgress := false
+global hackMode := "idle", hackInProgress := false, wipeOutCheckRequired := false
 global fingerprintMode := true, debug := !A_IsCompiled
 global heist := DCH_OR_KORTZ
 global engine := OPENCV_ENGINE
@@ -61,7 +62,8 @@ try {
 LoadCache()
 initPython()
 
-SetTimer(() => (isFirewallEnabled()), -100)
+SetTimer(() => (isFirewallEnabled()
+StartUpWipeOutCheck()), -100)
 
 ; --- Common Functions ---
 
@@ -115,7 +117,7 @@ resetSolver(*) {
 
 ExitScript(*) {
     static showedWarning := false
-    global isShuttingDown := true
+    global isShuttingDown := true, wipeOutCheckRequired
 
     if (isGtaRunning()) {
         if (!isGtaFocused()) {
@@ -125,6 +127,12 @@ ExitScript(*) {
                 showedWarning := true
             }
             return
+        } else {
+            if (wipeOutCheckRequired) {
+                shouldExit := ShowExitWhileWipeoutStateWarning()
+                if (!shouldExit)
+                    return
+            }
         }
     }
 
@@ -162,14 +170,17 @@ UpdateGlobalStatus(isHacking, isTimingOut := false, timeoutProgress := 0, force 
     static previousStatus := ""
     static unsupportedResolutionText := unsupportedResolution ? "(Unsupported resolution)`n" : ""
 
-    global hackInProgress, readableNoSaveKey, readableManualKey,
+    global hackInProgress, readableNoSaveKey, readableManualKey, wipeOutCheckRequired,
         readableAutoHackKey, readableResetKey, readableTerminateKey, unsupportedResolution
 
     pos := getToolTipPos(toolTipPos)
     x := pos.x
     y := pos.y
 
-    noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
+    if (wipeOutCheckRequired) {
+        noSaveText := "Press " readableNoSaveKey " to check heist wipeout status"
+    } else
+        noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
 
     if (isTimingOut) {
         status := "Timeout in " timeoutProgress "s"
@@ -254,17 +265,10 @@ ToggleEngineMode(params := "", info := "", to := "") {
     UpdateGlobalStatus(hackInProgress)
 }
 
-ToggleNoSaveStatus(*) {
+ToggleNoSaveStatus(param1 := '', param2 := '', autoToggle := false) {
     global noSave
 
-    if (cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
-        return
-    }
-
-    if (!isFirewallEnabled(true)) {
-        MsgBox "Cannot toggle NoSave mode because the firewall is not accessible."
-            . "Please check your firewall settings and try again.",
-            "Firewall Access Error", 48
+    if (!autoToggle && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
         return
     }
 
@@ -272,15 +276,9 @@ ToggleNoSaveStatus(*) {
     if (isNoSaveEnabled) {
         if (DisableNoSaveMode())
             noSave := false
-        else
-            MsgBox "Failed to disable NoSave mode. Please check your firewall settings and try again.",
-                "FIREWALL WARNING", 48
     } else {
         if (EnableNoSaveMode())
             noSave := true
-        else
-            MsgBox "Failed to enable NoSave mode. Please ensure you have the necessary permissions and that your firewall supports the required rules.",
-                "FIREWALL WARNING", 48
     }
 
     UpdateGlobalStatus(hackInProgress)

@@ -1,4 +1,4 @@
-4.169.67
+4.267.67
 Added support for 16:10 screens.
 Fixed DPI scaling issues.
 Fixed a bug in the El Rubio solver.

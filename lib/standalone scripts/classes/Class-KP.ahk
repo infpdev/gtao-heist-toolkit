@@ -48,6 +48,8 @@ class KeypadSolver {
     mode := "idle"
     scrH := A_ScreenHeight
     scrW := A_ScreenWidth
+    visibleWidth := 0
+    widthOffset := 0
 
     lastDetectionTime := 0
 
@@ -86,9 +88,9 @@ class KeypadSolver {
 
     baseX_ratio := 0.26
     baseY_ratio := 0.33
-    base_x1_imgSearch := 0.2375
+    base_x1_imgSearch := 0.237
     base_y1_imgSearch := 0.275
-    base_x2_imgSearch := 0.29
+    base_x2_imgSearch := 0.285
     base_y2_imgSearch := 0.769
 
     __New(delay, updateGlobalStatus, prevFoundPixel, folderPath := "", highRes := false, engine :=
@@ -103,13 +105,27 @@ class KeypadSolver {
         SetKeyDelay(delay, delay)
         this.searchRadiusX := Round(this.scrW * 0.015) ; ~30px at 1920 width
         this.searchRadiusY := Round(this.scrH * 0.015) ; ~30px at 1080 height
-        this.spacing := Round(this.scrW * (108 / 1920)) ; Scale spacing based on 1920 width
-        this.circleRadius := Round(this.scrW * (84 / 1920)) ; Scale circle radius based on 1920 width
-        this.keyImgPath := this.folder "key.png"
-        this.baseX := Round(this.scrW * this.baseX_ratio)
-        this.baseY := Round(this.scrH * this.baseY_ratio)
-        this.baseXImg := Round(this.scrW * this.base_x1_imgSearch)
+
+        this.visibleWidth := this.scrH * (16 / 9)
+        this.widthOffset := (this.scrW - this.visibleWidth) / 2
+
+        this.baseXImg := Round(this.visibleWidth * this.base_x1_imgSearch + this.widthOffset)
         this.baseYImg := Round(this.scrH * this.base_y1_imgSearch)
+
+        this.spacing := Round(this.visibleWidth * (108 / 1920))
+        this.circleRadius := Round(this.visibleWidth * (84 / 1920))
+
+        this.keyImgPath := this.folder "key.png"
+
+        this.baseX := Round(this.visibleWidth * this.baseX_ratio + this.widthOffset)
+        this.baseY := Round(this.scrH * this.baseY_ratio)
+
+        this.baseXImg := Round(this.visibleWidth * this.base_x1_imgSearch + this.widthOffset)
+        this.baseYImg := Round(this.scrH * this.base_y1_imgSearch)
+
+        this.baseXImg2 := Round(this.visibleWidth * this.base_x2_imgSearch + this.widthOffset)
+        this.baseYImg2 := Round(this.scrH * this.base_y2_imgSearch)
+
         this.fnMainLoop := this.MainLoop.Bind(this)
         this.fnCheckFalsePositive := this.CheckFalsePositive.Bind(this)
 
@@ -267,6 +283,9 @@ class KeypadSolver {
         try {
             ; Verify anchor is still present using OpenCV
             this.foundAnchor := GetResFromOpenCV(OpenCVCmd.KEYPAD_ANCHOR)
+            ; Stop execution to avoid stale tooltips on the screen
+            if (this.isShuttingDown)
+                return
             ; ShowCenteredToolTip this.foundAnchor, 15
             if (!this.foundAnchor || this.foundAnchor == "ERR") {
                 this.foundAnchor := false
@@ -1081,9 +1100,11 @@ class KeypadSolver {
             x := this.baseXImg + (col - 1) * (this.spacing) + (this.circleRadius / 2)
             y := this.baseYImg + (c.row - 1) * (this.spacing)
 
+            ; Tooltip("⛛", x, y, col)
+
             Tooltip(
                 "⛛",
-                x - (12 * ((1920 / this.scrW) ** 0.5)),
+                x - 10,
                 y - (19 * ((1080 / this.scrH) ** 0.8)),
                 col
             )

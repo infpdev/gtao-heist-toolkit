@@ -161,10 +161,10 @@ UpdateSizesOfEachScript() {
     targetSizes := Map()
 
     if (buildVaultOpsExe)
-        targetSizes.Set(distDir "\vaultOps-Setup.exe", 56320)
+        targetSizes.Set(distDir "\vaultOps-Setup.exe", 53760)
 
     if (packageStandalone)
-        targetSizes.Set(distDir "\vaultOps-Standalone-Pack.exe", 48128)
+        targetSizes.Set(distDir "\vaultOps-Standalone-Pack.exe", 46080)
 
     if (compileStandalone) {
         targetSizes.Set(distDir "\NoSave-Standalone.exe", 1500)

@@ -56,26 +56,3 @@ DeleteCache() {
         FileDelete(cacheFile)
     }
 }
-
-KillGta() {
-    killed := false
-    if pid := ProcessExist("GTA5.exe") {
-        ProcessClose(pid)
-        killed := true
-    }
-    else if pid := ProcessExist("GTA5_Enhanced.exe") {
-        killed := true
-        ProcessClose(pid)
-    }
-
-    if (noSave)
-        ToggleNoSaveStatus()
-
-    if (killed) {
-        ShowCenteredToolTip("GTA V killed", 17)
-    } else {
-        ShowCenteredToolTip("GTA V not running", 17)
-    }
-    SetTimer(() => ToolTip("", , , 17), -2000)
-
-}

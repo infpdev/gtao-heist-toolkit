@@ -14,8 +14,8 @@ if !A_IsAdmin {
     ExitApp
 }
 
-global ver := "4.169.67"
-global isBeta := false
+global ver := "4.267.67"
+global isBeta := true
 
 MAJOR_UPDATE_REQUIRED := 3
 PARTIAL_BUT_MANDATORY := 2
@@ -42,7 +42,7 @@ CheckForUpdate() {
         disableUpdates := IniRead(iniFile, "Options", "DisableUpdates", "0")
     }
 
-    ShowCenteredToolTip "checking for updates"
+    ShowCenteredToolTip "checking for updates", 17
 
     raw := "https://raw.githubusercontent.com/infpdev/gtao-heist-toolkit/main/lib/version.txt"
     Url := raw "?nocache=1"
@@ -90,15 +90,15 @@ CheckForUpdate() {
 
                 if (disableUpdates) {
 
-                    ShowCenteredToolTip "v" fetchedVersion " available • updates disabled"
+                    ShowCenteredToolTip "v" fetchedVersion " available • updates disabled", 17
 
                     Sleep 2000
 
-                    ShowCenteredToolTip "Running outdated builds may cause issues"
+                    ShowCenteredToolTip "Running outdated builds may cause issues", 17
 
                     Sleep 1000
 
-                    ToolTip "", , , 10
+                    ToolTip "", , , 17
 
                     return
                 }
@@ -118,27 +118,27 @@ CheckForUpdate() {
                     ExitApp
             }
             else {
-                ShowCenteredToolTip("No updates found. Enjoy :)")
-                SetTimer(() => ToolTip("", , , 10), -1000)
+                ShowCenteredToolTip("No updates found. Enjoy :)", 17)
+                SetTimer(() => ToolTip("", , , 17), -3000)
             }
         }
         else {
-            MsgBox("HTTP Error: " Http.Status, "Update Check Failed")
+            ShowCenteredNoSaveTooltip("HTTP Error: " Http.Status, "Update Check Failed", 17)
             return
         }
 
     }
     catch as err {
         if (disableUpdates) {
-            ShowCenteredToolTip "Failed to check for updates • updates disabled"
+            ShowCenteredToolTip "Failed to check for updates • updates disabled", 17
             Sleep 2000
-            ToolTip "", , , 10
+            ToolTip "", , , 17
             return
         }
 
-        ShowCenteredToolTip "Failed to check for updates: " err.Message
+        ShowCenteredToolTip "Failed to check for updates: " err.Message, 17
         Sleep 2000
-        ToolTip "", , , 10
+        ToolTip "", , , 17
         return
         ; msg := "v" ver "`n`nFailed to check for updates.`n`n"
         ;     . "If you think this is an error, please download the latest version manually.`n`n"

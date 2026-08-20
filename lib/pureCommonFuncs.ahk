@@ -132,6 +132,16 @@ getGtaHwnd() {
     return 0
 }
 
+; Returns the type of GTA instance currently running
+; Returns "ENHANCED" for GTA5_Enhanced.exe, "LEGACY" for GTA5.exe, or 0 if neither is running.
+getGtaType() {
+    if WinExist(GTA_LEGACY_EXE)
+        return "LEGACY"
+    if WinExist(GTA_ENHANCED_EXE)
+        return "ENHANCED"
+    return 0
+}
+
 ; Checks if GTA or the script's GUI is currently focused,
 ; used to prevent sending inputs when the user is actively using another window.
 ; When strict is true, the debug override is ignored to ensure accurate focus checks during testing.
@@ -199,35 +209,37 @@ cannotUseScriptsWhenGtaNotFocused(checkOnly := false, scriptsEnabled := true) {
     }
 }
 
+
+
 /**
- * Checks if GTA is focused to avoid toggling NoSave hotkey when GTA is not focused
- * @returns {boolean} - Returns true if GTA is not focused, false otherwise
+ * @description Focuses GTA if it is running, with an optional delay to allow for other operations to complete.
+ * @param {boolean} [shouldDelay=false] - If true, delays the focus operation by 100ms.
+ * @returns {void}
  */
-cannotToggleNoSaveWhenGtaNotFocused(noSave := false) {
-    static showedWarning := false
-    if (!isGtaFocused(false, true)) {
-        if (!isGtaRunning())
-            return false
-        if (!showedWarning) {
-            ShowCenteredToolTip "NoSave Hotkey Inactive [GTA Not Focused]", 1, noSave ? 40 : 0
-            showedWarning := true
-            SetTimer(() => ToolTip(), -5000)
-        }
-        return true
+FocusGtaIfRunning(shouldDelay := false) {
+    if (shouldDelay) {
+        SetTimer(() => DelayedFocusHelper(), -100)
     } else {
-        showedWarning := false
-        return false
+        DelayedFocusHelper()
     }
 }
 
-; Focuses the GTA window if it is running.
-FocusGtaIfRunning() {
+DelayedFocusHelper() {
     if (hwnd := getGtaHwnd()) {
         try {
             WinActivate "ahk_id " hwnd
             WinWaitActive "ahk_id " hwnd, , 2
         }
     }
+}
+
+; Sets a variable to a value only if it is not already set, preventing overwriting existing values.
+SafeSetVar(&var, value) {
+    if !IsSet(var) {
+        var := value
+        return true
+    }
+    return false
 }
 
 /**

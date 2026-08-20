@@ -2,8 +2,10 @@
 ; ShowMiscSettings - Displays a secondary GUI for miscellaneous options
 ; =============================================================================
 ShowMiscSettings(*) {
-    global iniFile, staticFolder, scale, width, height, borderRadius, guiApp, noSaveTooltip, toolTipYOffset, toolTipPos
     static miscGuiPtr := 0
+
+    global iniFile, staticFolder, scale, width, height, borderRadius, guiApp,
+        noSaveTooltip, toolTipYOffset, toolTipPos, AutoNoSave
 
     global miscSettingsOpened := true
 
@@ -15,7 +17,7 @@ ShowMiscSettings(*) {
     global xBtnMisc := 0, btnReturnToVaultOps := 0, changesMadeInMiscSettings := false
     global topLeft := 0, topRight := 0, midLeft := 0, midRight := 0, bottomLeft := 0, bottomRight := 0
     global arrowUp := 0, arrowDown := 0, offsetYValue := 0
-    global noSaveTooltipToggle := 0, debugToggle := 0
+    global noSaveTooltipToggle := 0, debugToggle := 0, autoNoSaveToggle := 0
 
     ; ======== GUI dimensions and scaling ========
     dpiScale := 1.0
@@ -43,11 +45,11 @@ ShowMiscSettings(*) {
     xBtnMisc.OnEvent("Click", DestroyMiscSettings)
 
     ; ======== Group box ========
-    numSettings := 3
+    numSettings := 4
     returnBtnW := 332 / scale
     returnBtnH := 67 / scale
 
-    rowH := (height - returnBtnH) / (numSettings + 1) - margin * 2
+    rowH := (height - returnBtnH) / (numSettings + 1) - margin * 4 / 3
 
     groupX := margin
     groupY := titleBarH
@@ -56,7 +58,8 @@ ShowMiscSettings(*) {
     global gridWindowHeight := 45
     global gridWindowGap := 5
     gridHeight := (gridWindowHeight * 3 + gridWindowGap * 2 - gridWindowHeight / gridScale) / gridScale
-    groupH := gridHeight + numSettings * rowH + 40 + margin * 2
+    ; groupH := gridHeight + numSettings * rowH + 40 + margin * 2
+    groupH := rowH * numSettings + 40 + margin * 4
 
     miscGui.AddGroupBox("x" groupX " y" groupY " w" groupW " h" groupH,
         "zSettings Options")
@@ -124,7 +127,24 @@ ShowMiscSettings(*) {
         instrTooltipYOffset)
 
     ; ⏐===================================================================================⏐
-    ; ⏐======================== Setting 3: Custom NoSave Tooltip =========================⏐
+    ; ⏐============================= Setting 3: Auto NoSave ==============================⏐
+    ; ⏐===================================================================================⏐
+    instrAutoNoSave := "Tries to toggle NoSave automatically (Cayo, Casino, and Kortz only)."
+
+    y += rowH - (overallFontSize / 2)
+
+    ; Auto NoSave Label
+    miscGui.AddText("x" labelX " y" y " w" labelW " cWhite", "Auto NoSave Toggle")
+    autoNoSaveToggle := miscGui.AddPicture("x" btnX + 30 " y" y - 5 " w" 30 " h" 30 " +0x4",
+        AutoNoSave ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png")
+
+    autoNoSaveToggle.OnEvent("Click", ToggleAutoNoSave)
+
+    miscGui.AddText("x" instrX " y" y " w" instrW " cA9A9A9 BackgroundTrans",
+        instrAutoNoSave)
+
+    ; ⏐===================================================================================⏐
+    ; ⏐======================== Setting 4: Custom NoSave Tooltip =========================⏐
     ; ⏐===================================================================================⏐
     instrNoSaveTooltip := "Shows an always-on-top tooltip while NoSave is enabled."
 
@@ -141,7 +161,7 @@ ShowMiscSettings(*) {
         instrNoSaveTooltip)
 
     ; ⏐===================================================================================⏐
-    ; ⏐============================ Setting 4: Debug Toggle ==============================⏐
+    ; ⏐============================ Setting 5: Debug Toggle ==============================⏐
     ; ⏐===================================================================================⏐
     instrDebugToggle := "Enable or disable debug mode. (Can also be toggled using ALT + F10.)"
 
@@ -336,7 +356,29 @@ AdjustTooltipYOffset(offset) {
 
 }
 
-; ⏐============================ 3: Custom NoSave Tooltip Func ============================⏐
+; ⏐============================ 3: Auto-NoSave Func ============================⏐
+
+ToggleAutoNoSave(*) {
+    global changesMadeInMiscSettings := true
+    global AutoNoSave, autoNoSaveToggle, staticFolder, iniFile
+
+    AutoNoSave := !AutoNoSave
+
+    success := TogglePCSettingsWatcher(AutoNoSave)
+
+    if (AutoNoSave) {
+        if (!success) {
+            MsgBox "Failed to enable Auto NoSave. Could not find a valid pc_settings.bin file.", "Error", 48
+            AutoNoSave := false
+        }
+    }
+
+    autoNoSaveToggle.Value := AutoNoSave ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+
+    IniWrite(AutoNoSave, iniFile, "Options", "AutoNoSave")
+}
+
+; ⏐============================ 4: Custom NoSave Tooltip Func ============================⏐
 
 ; Toggle the NoSave tooltip setting and update the INI file
 ToggleNosaveTooltip(*) {
@@ -410,7 +452,7 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
 
     global xBtnMisc, btnReturnToVaultOps
     global topLeft, topRight, midLeft, midRight, bottomLeft, bottomRight
-    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle
+    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle, autoNoSaveToggle
 
     try {
         switch mouseOverHwnd {
@@ -458,6 +500,10 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
 
             case SafeCtrlHwnd(arrowDown):
                 ToolTip("Move Tooltip Down", , , 19)
+                DllCall("SetCursor", "Ptr", hCursorHand)
+                return True
+
+            case SafeCtrlHwnd(autoNoSaveToggle):
                 DllCall("SetCursor", "Ptr", hCursorHand)
                 return True
 
