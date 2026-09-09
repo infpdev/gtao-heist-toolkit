@@ -1,4 +1,5 @@
 #Requires AutoHotkey v2.0
+#SingleInstance Force
 
 if !A_IsAdmin {
     try Run('*RunAs "' A_ScriptFullPath '"')
@@ -14,18 +15,19 @@ SetWorkingDir A_ScriptDir
 CoordMode "ToolTip", "Screen"
 CoordMode "Mouse", "Screen"
 CoordMode "Pixel", "Screen"
-#SingleInstance Force
 SetTitleMatchMode 2
 SetControlDelay 1
 SetWinDelay 100
 SetMouseDelay -1
 SetBatchLines := -1
+
 global vaultOps := true
+global reloading := false
 
 ; --- IMPORTS SECTION ---
 ; common imports
-#Include <updateCheck>
 #Include <initHotkeys>
+#Include <updateCheck>
 #Include <ahk2py_socket>
 #Include <ahk2dc_socket>
 #Include <commonFuncs>
@@ -53,14 +55,6 @@ if debug {
     sleep 100
     Hotkey("F2 Up", ReloadVaultOps)
     Hotkey("F3 Up", (*) => ExitApp())
-}
-
-global reloading := false
-
-ReloadVaultOps(*) {
-    global reloading := true
-    ShowCenteredToolTip "Reloading vaultOps", 15
-    Reload()
 }
 
 global fnManualHotkey := ManualHotkey, fnAutoHackHotkey := AutoHackHotkey, fnResetHotkey := ResetScriptsHotkey,
@@ -126,7 +120,7 @@ Init() {
 
     ; ======== Boolean flags and state variables ========
     global noSave, scriptsEnabled, ledgeGrabEnabled, fingerprintMode, engine, hackMode, heist,
-        delay, iniFile, debug, isBeta
+        delay, iniFile, debug, isBeta, NoSavePlus
     global anchorFound := false, hackInProgress := false,
         ledgeGrabInProgress := false, LedgeGrabRunningSignal := false,
         cachedFingerprintAnchor := 0, cachedKeypadAnchor := 0, cachedRubioAnchor := 0,
@@ -164,11 +158,15 @@ Init() {
         guiApp.AddText("xm y0 w" titleW " h" topbarH " Center cff0000 BackgroundTrans 0x200",
             "*App running in unsupported resolution mode")
 
+    ; ======= Top bar buttons =======
+
+    ; Discord Rich Presence button
     picRichPresenceEnabled := guiApp.AddPicture("x" ((width - btnW - 150 / scale) / scale) " y" 7 / scale " w" btnW *
     1.1 " h" btnW * 1.1 " +0x4",
     staticFolder (richPresenceEnabled ? "\discord.png" : "\discordMuted.png"))
     picRichPresenceEnabled.OnEvent("Click", ToggleRichPresence)
 
+    ; Misc settings button
     picMiscSettings := guiApp.AddPicture("x" ((width - btnW - 180 / scale) / scale) " y" 7 / scale " w" btnW * 1.1 " h" btnW *
     1.1 " +0x4",
     staticFolder "\misc.png")
@@ -187,6 +185,7 @@ Init() {
     staticFolder "\exit.png")
     xBtn.OnEvent("Click", SafeExitScript)
 
+    ; Drag button
     dragBtn := guiApp.AddPicture("x" ((width - btnW - 40 / scale) / scale) " y" 7 / scale " w" btnW " h" btnW + 2 " +0x4",
     staticFolder "\drag.png")
     dragBtn.OnEvent("Click", StartDrag)
@@ -409,7 +408,7 @@ Init() {
     }
 
     ; ⏐==========================================================================⏐
-    ; ⏐===========================ROW 7: Manual Keybind =========================⏐
+    ; ⏐========================== ROW 7: Manual Keybind =========================⏐
     ; ⏐==========================================================================⏐
     {
         ; Manual keybind label
@@ -463,7 +462,7 @@ Init() {
     }
 
     ; ⏐==========================================================================⏐
-    ; ⏐=============================== ROW 10: Delay =============================⏐
+    ; ⏐============================== ROW 10: Delay =============================⏐
     ; ⏐==========================================================================⏐
     {
         ; Delay label
@@ -486,7 +485,7 @@ Init() {
     }
 
     ; ⏐==========================================================================⏐
-    ; ⏐================================== Links =================================⏐
+    ; ⏐================================== Link =================================⏐
     ; ⏐==========================================================================⏐
     {
         ; Link to GitHub repo for issues and suggestions
@@ -527,21 +526,22 @@ Init() {
     if (ledgeGrabEnabled)
         try Hotkey(CanonicalToRegistration(ledgeGrabKey), ToggleLedgeGrabInProgress, "On")
 
-    ; Show and focus the GUI
-    guiApp.Opt("+Caption")
-
     if (richPresenceEnabled && IsDiscordRunning())
         EnableRichPresence()
-
-    guiApp.Opt("-Caption")
-    CenterGui(guiApp, width, height, scale)
 
     if (richPresenceEnabled && IsDiscordRunning())
         StartDiscordRPC()
 
+    ; Show and focus the GUI
+    guiApp.Opt("+Caption")
+
     ForceForeground(guiApp)
+
+    guiApp.Opt("-Caption")
+    CenterGui(guiApp, width, height, scale)
+
     FocusGtaIfRunning()
-    StartUpWipeOutCheck()
+    InitNoSavePlus()
 
     UpdateGlobalStatus(false)
 
@@ -823,6 +823,7 @@ Init() {
             if (heistInstance) {
                 CustomTooltip "Resetting script", scrW, 0, 20
                 try heistInstance.Destroy()
+                ResetHackMode()
                 sleep 500
                 CreateHeistInstance()
                 UpdateGlobalStatus(false, , , , true)
@@ -863,7 +864,7 @@ Init() {
      * Side effects: Updates hackMode, tooltips, and anchor detection timer.
      */
     ResetHackMode() {
-        global hackMode
+        global hackMode, hackInProgress := false
         hackMode := "idle"
 
         SwitchHeistInstance() ; Restart the heist instance to reset state
@@ -897,10 +898,15 @@ Init() {
 
         global hackMode, fingerprintMode, scriptsEnabled, ledgeGrabEnabled, noSave, manualKey, noSaveKey, ledgeGrabKey,
             autoHackKey, resetKey, hackInProgress, heist, unsupportedResolution,
-            ledgeGrabInProgress, wipeOutCheckRequired
+            ledgeGrabInProgress, wipeOutCheckRequired, calibInProgress
 
         global readableAutoHackKey, readableManualKey, readableResetKey,
             readableNoSaveKey, readableLedgeGrabKey, readableScriptsKey
+
+        if (calibInProgress) {
+            CustomTooltip("NoSave+ Calibrating", x, y, 20)
+            return
+        }
 
         ; noSaveText := noSave ? "NoSave enabled" : "NoSave disabled"
         if (wipeOutCheckRequired)
@@ -1025,11 +1031,12 @@ Init() {
      */
     ToggleScriptsEnabled(*) {
         static showedWarning := false
-        global scriptsEnabled, picScriptsEnabled, iniFile, heistInstance, noSave, hackMode, hackInProgress
+        global scriptsEnabled, picScriptsEnabled, iniFile, heistInstance, noSave, hackMode, hackInProgress,
+            calibInProgress
 
-        if (!scriptsEnabled && cannotUseScriptsWhenGtaNotFocused(true, scriptsEnabled)) {
+        if (!scriptsEnabled && cannotUseScriptsWhenGtaNotFocused(true, scriptsEnabled, calibInProgress)) {
             if (!showedWarning) {
-                ShowCenteredToolTip "Toggle Script Hotkey Inactive [GTA Not Focused]", 1
+                ShowCenteredNoSaveTooltip "Toggle Script Hotkey Inactive [GTA Not Focused]", 1
                 SetTimer(() => CustomTooltip(), -5000)
                 showedWarning := true
             }
@@ -1079,18 +1086,18 @@ Init() {
             FocusGtaIfRunning()
     }
 
-    ToggleNoSaveStatus(param1 := '', param2 := '', autoToggle := false) {
-        global noSave, picNoSave, iniFile, scriptsEnabled
+    /**
+     * Toggles the NoSave mode on/off, updates the UI elements, and checks for firewall accessibility.
+     * If GTA is not focused and forWipeoutCheck is false, shows a warning and does not toggle NoSave mode.
+     * @param {bool} forWipeoutCheck - If true, allows toggling NoSave mode even when GTA is not focused.
+     * 
+     * @returns {bool} - Returns true if NoSave mode was successfully toggled, false otherwise.
+     */
+    ToggleNoSaveStatus(param1 := '', param2 := '', forWipeoutCheck := false) {
+        global noSave, picNoSave, iniFile, scriptsEnabled, calibInProgress
 
-        if (!autoToggle && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
-            return
-        }
-
-        if (!isFirewallEnabled(true)) {
-            MsgBox "Cannot toggle NoSave mode because the firewall is not accessible."
-                . "Please check your firewall settings and try again.",
-                "Firewall Access Error", 48
-            return
+        if (!forWipeoutCheck && cannotToggleNoSaveWhenGtaNotFocused(noSave, calibInProgress)) {
+            return false
         }
 
         isNoSaveEnabled := noSave
@@ -1098,13 +1105,14 @@ Init() {
             if (DisableNoSaveMode())
                 noSave := false
         } else {
-            if (EnableNoSaveMode())
+            if (EnableNoSaveMode(, , forWipeoutCheck))
                 noSave := true
         }
 
         UpdateGlobalStatus(hackInProgress)
 
         picNoSave.Value := noSave ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+        return true
     }
 
     ToggleHeistMode(*) {
@@ -1225,7 +1233,19 @@ SafeExitScript(*) {
         if (!shouldExit)
             return
     }
+
+    if (calibInProgress) {
+        shouldExit := ShowExitWhileCalibratingWarning()
+        if (!shouldExit)
+            return
+    }
     ExitApp()
+}
+
+ReloadVaultOps(*) {
+    global reloading := true
+    ShowCenteredToolTip "Reloading vaultOps", 15
+    Reload()
 }
 
 CleanUpVaultOps(*) {

@@ -1,5 +1,5 @@
-#Include updateCheck.ahk
 #Include initHotkeys.ahk
+#Include updateCheck.ahk
 #Include commonFuncs.ahk
 #Include commonNoSaveFuncs.ahk
 #Include scripts\NoSave.ahk
@@ -23,6 +23,7 @@ global hackMode := "idle", hackInProgress := false, wipeOutCheckRequired := fals
 global fingerprintMode := true, debug := !A_IsCompiled
 global heist := DCH_OR_KORTZ
 global engine := OPENCV_ENGINE
+global NoSavePlus := false ; Disable NoSave+ in standalone mode by default
 
 global cachedFingerprintAnchor := 0, cachedKeypadAnchor := 0, cachedRubioAnchor := 0
 
@@ -63,7 +64,7 @@ LoadCache()
 initPython()
 
 SetTimer(() => (isFirewallEnabled()
-StartUpWipeOutCheck()), -100)
+InitNoSavePlus()), -100)
 
 ; --- Common Functions ---
 
@@ -95,7 +96,7 @@ standalone_switch_to_manual(*) {
  * Side effects: Updates global heistInstance.
  */
 resetSolver(*) {
-    global heistInstance, hackMode
+    global heistInstance, hackMode, hackInProgress := false
 
     if (cannotUseScriptsWhenGtaNotFocused())
         return
@@ -117,10 +118,10 @@ resetSolver(*) {
 
 ExitScript(*) {
     static showedWarning := false
-    global isShuttingDown := true, wipeOutCheckRequired
+    global isShuttingDown, wipeOutCheckRequired, calibInProgress
 
     if (isGtaRunning()) {
-        if (!isGtaFocused()) {
+        if (!isGtaFocused(true, true)) {
             if (!showedWarning) {
                 ShowCenteredToolTip "Exit hotkey Inactive [GTA Not Focused]", 1
                 SetTimer(() => ToolTip(), -5000)
@@ -136,8 +137,16 @@ ExitScript(*) {
         }
     }
 
+    if (calibInProgress) {
+        shouldExit := ShowExitWhileCalibratingWarning()
+        if (!shouldExit)
+            return
+    }
+
     if (IsObject(heistinstance))
         heistinstance.Destroy()
+
+    isShuttingDown := true
 
     ExitApp
 }
@@ -166,16 +175,22 @@ ResetHackMode(*) {
  * 
  * Side effects: Updates tooltip and calls MakeAllToolTipsClickThrough().
  */
-UpdateGlobalStatus(isHacking, isTimingOut := false, timeoutProgress := 0, force := false, *) {
+UpdateGlobalStatus(isHacking, isTimingOut := false, timeoutProgress := 0, caller := "", force := false, *) {
     static previousStatus := ""
     static unsupportedResolutionText := unsupportedResolution ? "(Unsupported resolution)`n" : ""
-
-    global hackInProgress, readableNoSaveKey, readableManualKey, wipeOutCheckRequired,
-        readableAutoHackKey, readableResetKey, readableTerminateKey, unsupportedResolution
 
     pos := getToolTipPos(toolTipPos)
     x := pos.x
     y := pos.y
+
+    global hackInProgress, readableNoSaveKey, readableManualKey, wipeOutCheckRequired,
+        readableAutoHackKey, readableResetKey, readableTerminateKey, unsupportedResolution, calibInProgress
+
+    if (calibInProgress) {
+        ; MsgBox "Cailb true"
+        CustomTooltip("NoSave+ Calibrating", x, y, 20)
+        return
+    }
 
     if (wipeOutCheckRequired) {
         noSaveText := "Press " readableNoSaveKey " to check heist wipeout status"
@@ -265,11 +280,11 @@ ToggleEngineMode(params := "", info := "", to := "") {
     UpdateGlobalStatus(hackInProgress)
 }
 
-ToggleNoSaveStatus(param1 := '', param2 := '', autoToggle := false) {
+ToggleNoSaveStatus(param1 := '', param2 := '', forWipeoutCheck := false) {
     global noSave
 
-    if (!autoToggle && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
-        return
+    if (!forWipeoutCheck && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
+        return false
     }
 
     isNoSaveEnabled := noSave
@@ -277,12 +292,16 @@ ToggleNoSaveStatus(param1 := '', param2 := '', autoToggle := false) {
         if (DisableNoSaveMode())
             noSave := false
     } else {
-        if (EnableNoSaveMode())
+        if (EnableNoSaveMode(, , forWipeoutCheck))
             noSave := true
     }
 
     UpdateGlobalStatus(hackInProgress)
+    return true
+}
 
+ToggleNoSavePlus(*) {
+    global NoSavePlus := !NoSavePlus
 }
 
 clearAllToolTips() {

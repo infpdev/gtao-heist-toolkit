@@ -1,4 +1,19 @@
 /**
+ * @description Displays a debug message box if the global debug variable is set to true.
+ * @param {string} msg - The message to display in the debug message box.
+ * @param {string} title - The title of the debug message box.
+ * @param {number} options - The options for the debug message box.
+ */
+DebugMsgBox(msg, title := "Debug Message", options := 64 | 0x1000) {
+    if (IsSet(debug) && debug) {
+        MsgBox msg, title, options
+        if (IsSet(FocusGtaIfRunning)) {
+            FocusGtaIfRunning()
+        }
+    }
+}
+
+/**
  * @description Calculate text width and show tooltip centered on screen or at specified Y coordinate
  * @param {string} text - The tooltip text to display
  * @param {number} [id=10] - Tooltip ID for managing multiple tooltips (must be 1-20)
@@ -12,6 +27,19 @@ ShowCenteredToolTip(text, id := 10, y := 0) {
     centerY := y > 0 ? y : 0
 
     CustomTooltip(text, centerX, centerY, id)
+}
+
+; Shows a centered tooltip with a specific y-offset respecting the NoSave tooltip
+ShowCenteredNoSaveTooltip(text, id := 10, y := 0) {
+    static noSaveOffset := 0
+    global noSave, noSaveTooltip, wipeOutCheckRequired
+
+    if (!IsSet(noSave) || !IsSet(noSaveTooltip) || !IsSet(wipeOutCheckRequired))
+        return
+
+    noSaveOffset := ((noSave || wipeOutCheckRequired) && noSaveTooltip) ? 40 : 0
+
+    ShowCenteredToolTip(text, id, y + noSaveOffset)
 }
 
 GetCenterXForText(text) {
@@ -142,6 +170,14 @@ getGtaType() {
     return 0
 }
 
+; getGtaType() {
+;     if WinExist(GTA_LEGACY_EXE)
+;         return "LEGACY"
+;     if WinExist(GTA_ENHANCED_EXE)
+;         return "LEGACY"
+;     return 0
+; }
+
 ; Checks if GTA or the script's GUI is currently focused,
 ; used to prevent sending inputs when the user is actively using another window.
 ; When strict is true, the debug override is ignored to ensure accurate focus checks during testing.
@@ -183,10 +219,17 @@ isGtaRunning() {
 /**
  * Checks if GTA is focused to avoid usage of scripts when GTA is not focused
  * @param checkOnly - If true, only checks if GTA is focused without toggling scripts or showing warnings
+ * @param noSaveCaliberating - If true, indicates that NoSave+ is currently calibrating
  * @returns {boolean} - Returns true if GTA is not focused, false otherwise
  */
-cannotUseScriptsWhenGtaNotFocused(checkOnly := false, scriptsEnabled := true) {
+cannotUseScriptsWhenGtaNotFocused(checkOnly := false, scriptsEnabled := true, noSaveCaliberating := false) {
     static showedWarning := false
+
+    if (noSaveCaliberating) {
+        ShowCenteredToolTip "Solver Hotkeys Inactive [NoSave+ Calibrating]", 1
+        SetTimer(() => ToolTip(), -5000)
+        return true
+    }
 
     if (!isGtaFocused()) {
 
@@ -197,7 +240,7 @@ cannotUseScriptsWhenGtaNotFocused(checkOnly := false, scriptsEnabled := true) {
         }
 
         if (!checkOnly && !showedWarning) {
-            ShowCenteredToolTip "Solver Hotkeys Inactive [GTA Not Focused]", 1
+            ShowCenteredNoSaveTooltip "Solver Hotkeys Inactive [GTA Not Focused]", 1
             showedWarning := true
             SetTimer () => ToolTip(), -5000
         }
@@ -208,8 +251,6 @@ cannotUseScriptsWhenGtaNotFocused(checkOnly := false, scriptsEnabled := true) {
         return false
     }
 }
-
-
 
 /**
  * @description Focuses GTA if it is running, with an optional delay to allow for other operations to complete.
@@ -338,7 +379,11 @@ WriteCachedAnchor(cacheFile, section, anchor) {
     }
 }
 
-DirGetParent(path) {
+DirGetParent(path, isNoSaveStandalone := false) {
+
+    if (isNoSaveStandalone)
+        return path
+
     currentPath := path
     loop 10 {
         SplitPath currentPath, , &parentPath
@@ -391,8 +436,25 @@ CustomTooltip(text := '', x := 0, y := 0, id := 1) {
     }
 
     hwnd := ToolTip(text, x, y, id)
-    WinGetPos(, , , &height, "ahk_id " hwnd)
-    tooltipHeight := height
+    SetTimer(() => setCustomHeight(), -1)
+
+    setCustomHeight() {
+        try WinGetPos(, , , &height, "ahk_id " hwnd)
+        try tooltipHeight := height
+    }
+}
+
+ClearToolTip(id := 1, delay := 0) {
+
+    if (delay) {
+        SetTimer(() => ToolTip("", , , id), -delay)
+        return
+    }
+
+    if (id != 1)
+        ToolTip("", 0, 0, id)
+    else
+        ToolTip()
 }
 
 getToolTipPos(pos) {
@@ -478,4 +540,72 @@ GetFontSizeBasedOnScreenHeight() {
     size := Floor(size)
     size := Max(10, Min(size, 20))
     return size
+}
+
+; ====== Array manipulation functions ======
+
+; Converts a CSV string to an array of integers
+CsvToArray(csv) {
+    arr := []
+
+    if (csv = "")
+        return arr
+
+    for _, value in StrSplit(csv, ",")
+        arr.Push(Integer(Trim(value)))
+
+    return arr
+}
+
+; Converts an array of integers to a CSV string
+ArrayToCsv(arr) {
+    result := ""
+
+    for _, value in arr
+        result .= (result = "" ? "" : ",") . value
+
+    return result
+}
+
+; Converts a CSV string to a map, for reading from INI files
+CsvToMap(csv) {
+    convertedMap := Map()
+
+    if (csv = "")
+        return convertedMap
+
+    for _, pair in StrSplit(csv, ",") {
+        keyValue := StrSplit(pair, ":")
+
+        if (keyValue.Length = 2) {
+            key := Integer(Trim(keyValue[1]))
+            value := Trim(keyValue[2])
+            convertedMap[key] := value
+        }
+    }
+
+    return convertedMap
+}
+
+; Converts a map to a CSV string, for writing to INI files
+MapToCsv(map) {
+    result := ""
+
+    for key, _ in map
+        result .= (result = "" ? "" : ",") . key
+
+    return result
+}
+
+; Compares two arrays for equality, returns true if they are equal, false otherwise
+ArraysEqual(a, b) {
+    if (a.Length != b.Length)
+        return false
+
+    for i, value in a {
+        if (value != b[i])
+            return false
+    }
+
+    return true
 }

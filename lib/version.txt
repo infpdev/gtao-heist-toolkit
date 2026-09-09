@@ -1,4 +1,4 @@
-4.267.67
-Added support for 16:10 screens.
-Fixed DPI scaling issues.
-Fixed a bug in the El Rubio solver.
+4.267.0
+Added NoSave+, which detects heist wipeout states and warns when a heist is unsafe to replay
+Added support for 5:4 screens
+Fixed issues with puzzle markers

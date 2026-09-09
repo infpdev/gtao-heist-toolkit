@@ -20,7 +20,9 @@ targetW := nearestRes[1]
 targetH := nearestRes[2]
 
 ; parent folder
-global dir := DirGetParent(A_ScriptDir)
+if (!IsSet(dir))
+    global dir := DirGetParent(A_ScriptDir)
+
 if (dir = "")
     dir := A_ScriptDir
 

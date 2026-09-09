@@ -5,7 +5,7 @@ ShowMiscSettings(*) {
     static miscGuiPtr := 0
 
     global iniFile, staticFolder, scale, width, height, borderRadius, guiApp,
-        noSaveTooltip, toolTipYOffset, toolTipPos, AutoNoSave
+        noSaveTooltip, toolTipYOffset, toolTipPos, NoSavePlus
 
     global miscSettingsOpened := true
 
@@ -17,7 +17,7 @@ ShowMiscSettings(*) {
     global xBtnMisc := 0, btnReturnToVaultOps := 0, changesMadeInMiscSettings := false
     global topLeft := 0, topRight := 0, midLeft := 0, midRight := 0, bottomLeft := 0, bottomRight := 0
     global arrowUp := 0, arrowDown := 0, offsetYValue := 0
-    global noSaveTooltipToggle := 0, debugToggle := 0, autoNoSaveToggle := 0
+    global noSaveTooltipToggle := 0, debugToggle := 0, noSavePlusToggle := 0
 
     ; ======== GUI dimensions and scaling ========
     dpiScale := 1.0
@@ -127,21 +127,22 @@ ShowMiscSettings(*) {
         instrTooltipYOffset)
 
     ; ⏐===================================================================================⏐
-    ; ⏐============================= Setting 3: Auto NoSave ==============================⏐
+    ; ⏐============================= Setting 3: NoSave+ ==============================⏐
     ; ⏐===================================================================================⏐
-    instrAutoNoSave := "Tries to toggle NoSave automatically (Cayo, Casino, and Kortz only)."
+    instrNoSavePlus :=
+        "Automatically detects if a heist is safe to replay and warns when it is not."
 
     y += rowH - (overallFontSize / 2)
 
-    ; Auto NoSave Label
-    miscGui.AddText("x" labelX " y" y " w" labelW " cWhite", "Auto NoSave Toggle")
-    autoNoSaveToggle := miscGui.AddPicture("x" btnX + 30 " y" y - 5 " w" 30 " h" 30 " +0x4",
-        AutoNoSave ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png")
+    ; NoSave+ Label
+    miscGui.AddText("x" labelX " y" y " w" labelW " cWhite", "NoSave+")
+    noSavePlusToggle := miscGui.AddPicture("x" btnX + 30 " y" y - 5 " w" 30 " h" 30 " +0x4",
+        NoSavePlus ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png")
 
-    autoNoSaveToggle.OnEvent("Click", ToggleAutoNoSave)
+    noSavePlusToggle.OnEvent("Click", ToggleNoSavePlus)
 
     miscGui.AddText("x" instrX " y" y " w" instrW " cA9A9A9 BackgroundTrans",
-        instrAutoNoSave)
+        instrNoSavePlus)
 
     ; ⏐===================================================================================⏐
     ; ⏐======================== Setting 4: Custom NoSave Tooltip =========================⏐
@@ -356,26 +357,77 @@ AdjustTooltipYOffset(offset) {
 
 }
 
-; ⏐============================ 3: Auto-NoSave Func ============================⏐
+; ⏐============================ 3: NoSave+ Func ============================⏐
 
-ToggleAutoNoSave(*) {
-    global changesMadeInMiscSettings := true
-    global AutoNoSave, autoNoSaveToggle, staticFolder, iniFile
+ToggleNoSavePlus(p1 := "", p2 := "", visualOnly := false) {
+    global NoSavePlus, noSavePlusToggle, staticFolder, iniFile, guiApp, miscGui, calibInProgress,
+        changesMadeInMiscSettings, noSave, wipeOutCheckRequired, hackInProgress
 
-    AutoNoSave := !AutoNoSave
+    if (visualOnly) {
+        NoSavePlus := !NoSavePlus
+        try noSavePlusToggle.Value := NoSavePlus ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+        return
+    }
 
-    success := TogglePCSettingsWatcher(AutoNoSave)
+    if (NoSavePlus) {
+        try guiApp.Minimize()
+        if (ShouldDisableNoSavePlus()) {
+            ClearToolTip(17)
+            NoSavePlus := false
+            if (!noSave && wipeOutCheckRequired) {
+                wipeOutCheckRequired := false
+                ShowNoSaveTooltip(false, false, true)
+                UpdateGlobalStatus(hackInProgress, , , , true)
+            }
+            wipeOutCheckRequired := false
+        } else {
+            try guiApp.Restore()
+            return
+        }
+        try guiApp.Restore()
+    } else {
+        NoSavePlus := true
+    }
 
-    if (AutoNoSave) {
-        if (!success) {
-            MsgBox "Failed to enable Auto NoSave. Could not find a valid pc_settings.bin file.", "Error", 48
-            AutoNoSave := false
+    changesMadeInMiscSettings := true
+
+    ; NoSavePlus := !NoSavePlus
+
+    initNoSavePlusLocal() {
+        global NoSavePlus, guiApp
+        IniWrite(NoSavePlus, iniFile, "Options", "NoSavePlus")
+        if (!FlagsInitializedForGame())
+            FocusGtaIfRunning()
+        sleep 100
+        try InitNoSavePlus()
+        catch as e {
+            MsgBox "Failed to enable NoSave+: " e
+            NoSavePlus := false
         }
     }
 
-    autoNoSaveToggle.Value := AutoNoSave ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+    if (NoSavePlus) {
+        SetTimer(initNoSavePlusLocal, -10)
+        ; initNoSavePlusLocal()
+    } else {
+        if (calibInProgress)
+            ReloadVaultOps()
+        else {
+            ClearToolTip(17)
+            UpdateGlobalStatus(false, , , , true)
+        }
+    }
 
-    IniWrite(AutoNoSave, iniFile, "Options", "AutoNoSave")
+    noSavePlusToggle.Value := NoSavePlus ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+
+    IniWrite(NoSavePlus, iniFile, "Options", "NoSavePlus")
+}
+
+ShouldDisableNoSavePlus() {
+    res := MsgBox(
+        "Disabling NoSave+ will stop the automatic detection of unsafe heists. Are you sure you want to disable it?",
+        "NoSave+ Warning", 4 | 0x30 | 0x100 | 0x1000) ; 4 = Yes/No, 0x30 = Warning icon
+    return res = "Yes"
 }
 
 ; ⏐============================ 4: Custom NoSave Tooltip Func ============================⏐
@@ -452,7 +504,7 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
 
     global xBtnMisc, btnReturnToVaultOps
     global topLeft, topRight, midLeft, midRight, bottomLeft, bottomRight
-    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle, autoNoSaveToggle
+    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle, noSavePlusToggle
 
     try {
         switch mouseOverHwnd {
@@ -503,7 +555,7 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
                 DllCall("SetCursor", "Ptr", hCursorHand)
                 return True
 
-            case SafeCtrlHwnd(autoNoSaveToggle):
+            case SafeCtrlHwnd(noSavePlusToggle):
                 DllCall("SetCursor", "Ptr", hCursorHand)
                 return True
 

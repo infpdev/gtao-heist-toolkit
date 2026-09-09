@@ -149,6 +149,8 @@ class ElRubioSolver {
         if (this.isShuttingDown)
             return
 
+        this.clearAll()
+
         SetTimer this.fnMainLoop, 0
         SetTimer this.fnCheckFalsePositive, 0
         this.mode := "auto"

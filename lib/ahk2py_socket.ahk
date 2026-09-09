@@ -131,11 +131,17 @@ StartPython() {
 
     pyProc := shell.Exec(cmd)
     SetTimer(() => HeartbeatOpenCV(), 1000)
+    try if (ProcessExist(pyProc.ProcessID))
+        RestartPython(, true) ; reset error count
 }
 
 ; Restart the helper process (stop then start). Useful after timeouts.
-RestartPython(err := "") {
+RestartPython(err := "", resetCount := false) {
     static errCount := 0
+    if (resetCount) {
+        errCount := 0
+        return
+    }
     errCount++
     ShowCenteredToolTip "An error occured. Restarting OpenCV helper: " . err
 

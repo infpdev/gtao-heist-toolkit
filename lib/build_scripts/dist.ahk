@@ -98,9 +98,10 @@ buildVaultOps() {
 
         ; === Compile and package the main vaultOps executable ===
         ToolTip "", , , 1
-        ShowCenteredToolTip "Packaging vaultOps"
+        ShowCenteredToolTip "Compiling vaultOps"
         RunWait vaultOpsCmd, , "Hide"
         BloatExe(outFile, 1500)
+        ShowCenteredToolTip "Packaging vaultOps"
         RunWait updaterCmd, , "Hide"
         RunWait innoCmd, , "Hide"
 

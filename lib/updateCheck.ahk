@@ -14,7 +14,7 @@ if !A_IsAdmin {
     ExitApp
 }
 
-global ver := "4.267.67"
+global ver := "4.267.0"
 global isBeta := true
 
 MAJOR_UPDATE_REQUIRED := 3
@@ -23,7 +23,7 @@ PARTIAL_UPDATE_REQUIRED := 1
 NO_UPDATE_REQUIRED := 0
 global trimmedVer := ""
 global isStandaloneScript := isStandalone()
-isNoSaveStandalone := isStandaloneScript && InStr(A_ScriptName, "NoSave")
+global isNoSaveStandalone := InStr(A_ScriptName, "NoSave")
 if !IsSet(vaultOps)
     global vaultOps := false
 
@@ -36,6 +36,9 @@ checkResolution()
 CheckForUpdate() {
     global ver, iniFile
     static updateHttpTimeoutMs := 1000
+
+    if (!A_IsCompiled)
+        return
 
     disableUpdates := false
     if (IsSet(iniFile) && iniFile) {
@@ -123,7 +126,7 @@ CheckForUpdate() {
             }
         }
         else {
-            ShowCenteredNoSaveTooltip("HTTP Error: " Http.Status, "Update Check Failed", 17)
+            ShowCenteredToolTip("HTTP Error: " Http.Status, "Update Check Failed", 17)
             return
         }
 

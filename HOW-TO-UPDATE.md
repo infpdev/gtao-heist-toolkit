@@ -23,6 +23,18 @@ Done!
 ## Changelog
 
 <details>
+
+<summary><b>vaultOps v4.267.0 changes</b></summary>
+
+Please read the [v4.267.0 release notes](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.267.0) for detailed information about:
+
+* Improved **NoSave+** with **heist wipeout state detection** and replay safety checks
+* Added support for **5:4** screens
+* Fixed issues with **puzzle markers**
+
+</details>
+
+<details>
 <summary><b>vaultOps v4.169.67 changes</b></summary>
 
 Please read the [v4.169.67 release notes](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.169.67) for detailed information about:
