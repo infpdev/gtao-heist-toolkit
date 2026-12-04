@@ -91,8 +91,8 @@ init() {
     if (!InitNoSavePlus())
         UpdateTooltip()
 
-    try Hotkey("~*" CanonicalToRegistration(noSaveKey), ToggleNoSaveStatus, "On")
-    try Hotkey("~*" CanonicalToRegistration(terminateKey), ExitScript, "On")
+    try Hotkey("~*" CanonicalToRegistration(noSaveKey) " Up", ToggleNoSaveStatus, "On")
+    try Hotkey("~*" CanonicalToRegistration(terminateKey) " Up", ExitScript, "On")
 }
 
 ExitScript(*) {

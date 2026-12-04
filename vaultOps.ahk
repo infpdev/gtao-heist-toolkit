@@ -524,7 +524,7 @@ Init() {
     TryRegisterHotkeys()
 
     if (ledgeGrabEnabled)
-        try Hotkey(CanonicalToRegistration(ledgeGrabKey), ToggleLedgeGrabInProgress, "On")
+        try Hotkey(CanonicalToRegistration(ledgeGrabKey) " Up", ToggleLedgeGrabInProgress, "On")
 
     if (richPresenceEnabled && IsDiscordRunning())
         EnableRichPresence()
@@ -627,9 +627,9 @@ Init() {
         global manualKey, autoHackKey, resetKey
         global prevManualKey := "", prevAutoHackKey := "", prevResetKey := ""
         SafeHotkeyUnregister(key) {
-            if (key != "" && IsSet(key)) {
+            if (key != "") {
                 try {
-                    Hotkey("~*" key, "Off") ; disable
+                    Hotkey("~*" key " Up", "Off") ; disable
                 }
             }
         }
@@ -661,13 +661,13 @@ Init() {
             ; Unregister old key if different
             if (existingValue != "" && existingValue != hotkeyValue) {
                 try {
-                    Hotkey("~*" CanonicalToRegistration(existingValue), hotkeyFunc, "Off")
+                    Hotkey("~*" CanonicalToRegistration(existingValue) " Up", hotkeyFunc, "Off")
                 }
             }
 
             ; Try to register the hotkey
             try {
-                Hotkey("~*" finalFormat, hotkeyFunc, "On")
+                Hotkey("~*" finalFormat " Up", hotkeyFunc, "On")
                 return true
             } catch as err {
                 MsgBox "Failed to register hotkey '" finalFormat "':`n" err.What "`n`nPlease check your hotkey settings.",
@@ -678,10 +678,10 @@ Init() {
 
         ; Unregister old NoSave/ToggleScripts keys if they changed
         if (regNoSaveKey && regNoSaveKey != noSaveKey) {
-            try Hotkey("~*" CanonicalToRegistration(regNoSaveKey), fnToggleNoSave, "Off")
+            try Hotkey("~*" CanonicalToRegistration(regNoSaveKey) " Up", fnToggleNoSave, "Off")
         }
         if (regToggleScriptsKey && regToggleScriptsKey != toggleScriptsKey) {
-            try Hotkey("~*" CanonicalToRegistration(regToggleScriptsKey), fnToggleScripts, "Off")
+            try Hotkey("~*" CanonicalToRegistration(regToggleScriptsKey) " Up", fnToggleScripts, "Off")
         }
         if (regLedgeGrabKey && regLedgeGrabKey != ledgeGrabKey)
             try RegisterLedgeGrabHotkey(false, regLedgeGrabKey)
@@ -704,13 +704,13 @@ Init() {
         ; If scripts are disabled, unregister all manual/auto/reset hotkeys
         if (!scriptsEnabled) {
             if (regManualKey) {
-                try Hotkey("~*" CanonicalToRegistration(regManualKey), fnManualHotkey, "Off")
+                try Hotkey("~*" CanonicalToRegistration(regManualKey) " Up", fnManualHotkey, "Off")
             }
             if (regAutoHackKey) {
-                try Hotkey("~*" CanonicalToRegistration(regAutoHackKey), fnAutoHackHotkey, "Off")
+                try Hotkey("~*" CanonicalToRegistration(regAutoHackKey) " Up", fnAutoHackHotkey, "Off")
             }
             if (regResetKey) {
-                try Hotkey("~*" CanonicalToRegistration(regResetKey), fnResetHotkey, "Off")
+                try Hotkey("~*" CanonicalToRegistration(regResetKey) " Up", fnResetHotkey, "Off")
             }
             regManualKey := ""
             regAutoHackKey := ""
@@ -722,13 +722,13 @@ Init() {
 
         ; Unregister old Manual/Auto/Reset keys if they changed
         if (regManualKey && regManualKey != manualKey) {
-            try Hotkey("~*" CanonicalToRegistration(regManualKey), fnManualHotkey, "Off")
+            try Hotkey("~*" CanonicalToRegistration(regManualKey) " Up", fnManualHotkey, "Off")
         }
         if (regAutoHackKey && regAutoHackKey != autoHackKey) {
-            try Hotkey("~*" CanonicalToRegistration(regAutoHackKey), fnAutoHackHotkey, "Off")
+            try Hotkey("~*" CanonicalToRegistration(regAutoHackKey) " Up", fnAutoHackHotkey, "Off")
         }
         if (regResetKey && regResetKey != resetKey) {
-            try Hotkey("~*" CanonicalToRegistration(regResetKey), fnResetHotkey, "Off")
+            try Hotkey("~*" CanonicalToRegistration(regResetKey) " Up", fnResetHotkey, "Off")
         }
 
         ; Register Manual/Auto/Reset hotkeys

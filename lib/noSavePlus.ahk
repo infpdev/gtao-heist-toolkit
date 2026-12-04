@@ -1497,6 +1497,7 @@ KillGta() {
     }
 
     flagResetSuccess := ResetheistFlag(killedGtaType) ; Reset the flag anyway
+    ; flagResetSuccess := false
 
     if (killed) {
         if (flagResetSuccess) {
