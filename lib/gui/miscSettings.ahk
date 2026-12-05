@@ -5,7 +5,7 @@ ShowMiscSettings(*) {
     static miscGuiPtr := 0
 
     global iniFile, staticFolder, scale, width, height, borderRadius, guiApp,
-        noSaveTooltip, toolTipYOffset, toolTipPos, NoSavePlus
+        noSaveTooltip, toolTipYOffset, toolTipPos, NoSavePlus, NoSavePlusBasic
 
     global miscSettingsOpened := true
 
@@ -17,7 +17,9 @@ ShowMiscSettings(*) {
     global xBtnMisc := 0, btnReturnToVaultOps := 0, changesMadeInMiscSettings := false
     global topLeft := 0, topRight := 0, midLeft := 0, midRight := 0, bottomLeft := 0, bottomRight := 0
     global arrowUp := 0, arrowDown := 0, offsetYValue := 0
-    global noSaveTooltipToggle := 0, debugToggle := 0, noSavePlusToggle := 0
+    global noSaveTooltipToggle := 0, debugToggle := 0, noSavePlusToggle := 0,
+        txtNoSavePlusInstr := 0, txtNoSavePlusModeLabel := 0, txtNoSavePlusBasic := 0,
+        txtNoSavePlusAdvanced := 0, picNoSavePlusType := 0, picNoSavePlusReset := 0
 
     ; ======== GUI dimensions and scaling ========
     dpiScale := 1.0
@@ -141,8 +143,28 @@ ShowMiscSettings(*) {
 
     noSavePlusToggle.OnEvent("Click", ToggleNoSavePlus)
 
-    miscGui.AddText("x" instrX " y" y " w" instrW " cA9A9A9 BackgroundTrans",
+    txtNoSavePlusInstr := miscGui.AddText("x" instrX " y" y " w" instrW " cA9A9A9 BackgroundTrans",
         instrNoSavePlus)
+    txtNoSavePlusModeLabel := miscGui.AddText("x" instrX " y" y " cWhite", "Mode:")
+    txtNoSavePlusBasic := miscGui.AddText(
+        "x" (instrX + 62 / scale) " y" y " c" (NoSavePlusBasic ? "c648f64" : "White"),
+        "Basic"
+    )
+    picNoSavePlusType := miscGui.AddPicture(
+        "x" (instrX + 101 / scale) " y" (y) " w" 40 / scale " h" 22 / scale " +0x4",
+        NoSavePlusBasic ? staticFolder "\toggle.png" : staticFolder "\toggleFlipped.png"
+    )
+    txtNoSavePlusAdvanced := miscGui.AddText(
+        "x" (instrX + 147 / scale) " y" y " c" (!NoSavePlusBasic ? "c648f64" : "White"),
+        "Advanced"
+    )
+    picNoSavePlusType.OnEvent("Click", ToggleNoSavePlusType)
+    picNoSavePlusReset := miscGui.AddPicture(
+        "x" (instrX + 225 / scale) " y" (y) " w" 22 / scale " h" 22 / scale " +0x4",
+        staticFolder "\reset.png"
+    )
+    picNoSavePlusReset.OnEvent("Click", ResetNoSavePlus)
+    SetNoSavePlusTypeVisibility(NoSavePlus)
 
     ; ⏐===================================================================================⏐
     ; ⏐======================== Setting 4: Custom NoSave Tooltip =========================⏐
@@ -360,12 +382,15 @@ AdjustTooltipYOffset(offset) {
 ; ⏐============================ 3: NoSave+ Func ============================⏐
 
 ToggleNoSavePlus(p1 := "", p2 := "", visualOnly := false) {
-    global NoSavePlus, noSavePlusToggle, staticFolder, iniFile, guiApp, miscGui, calibInProgress,
+    global NoSavePlus, NoSavePlusBasic, noSavePlusToggle, staticFolder, iniFile, guiApp, miscGui, calibInProgress,
         changesMadeInMiscSettings, noSave, wipeOutCheckRequired, hackInProgress
 
     if (visualOnly) {
         NoSavePlus := !NoSavePlus
         try noSavePlusToggle.Value := NoSavePlus ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+        SetNoSavePlusTypeVisibility(NoSavePlus)
+        if (!NoSavePlusBasic)
+            ToggleNoSavePlusType()
         return
     }
 
@@ -403,6 +428,7 @@ ToggleNoSavePlus(p1 := "", p2 := "", visualOnly := false) {
         catch as e {
             MsgBox "Failed to enable NoSave+: " e
             NoSavePlus := false
+            SetNoSavePlusTypeVisibility(false)
         }
     }
 
@@ -419,8 +445,58 @@ ToggleNoSavePlus(p1 := "", p2 := "", visualOnly := false) {
     }
 
     noSavePlusToggle.Value := NoSavePlus ? staticFolder "\checkboxFilled.png" : staticFolder "\checkboxEmpty.png"
+    SetNoSavePlusTypeVisibility(NoSavePlus)
 
     IniWrite(NoSavePlus, iniFile, "Options", "NoSavePlus")
+}
+
+ToggleNoSavePlusType(*) {
+    global NoSavePlusBasic, iniFile, NoSavePlus, noSavePlusToggle, staticFolder, changesMadeInMiscSettings
+
+    NoSavePlusBasic := !NoSavePlusBasic
+    changesMadeInMiscSettings := true
+    IniWrite(NoSavePlusBasic, iniFile, "Options", "NoSavePlusBasic")
+    UpdateNoSavePlusModeText()
+    try InitNoSavePlus()
+    catch as e {
+        MsgBox "Failed to switch NoSave+ type: " e
+        NoSavePlus := false
+        if IsSet(noSavePlusToggle)
+            noSavePlusToggle.Value := staticFolder "\checkboxEmpty.png"
+        IniWrite(NoSavePlus, iniFile, "Options", "NoSavePlus")
+    }
+    SetNoSavePlusTypeVisibility(NoSavePlus)
+}
+
+ResetNoSavePlus(*) {
+    global NoSavePlus, NoSavePlusBasic, iniFile, noSavePlusToggle, staticFolder, changesMadeInMiscSettings,
+        NoSavePlus_BinFileReinitialized
+
+    try guiApp.Minimize()
+
+    if (MsgBox(
+        "Are you sure you want to reset NoSave+? This will clear all calibration data and will require deletion of PC_settings.bin again.",
+        "Reset NoSave+", 4 | 0x30 | 0x100 | 0x1000) = "Yes") {
+        NoSavePlus := false
+        NoSavePlusBasic := true
+        changesMadeInMiscSettings := true
+        NoSavePlus_BinFileReinitialized := false
+        if IsSet(noSavePlusToggle)
+            noSavePlusToggle.Value := staticFolder "\checkboxEmpty.png"
+        UpdateNoSavePlusModeText()
+        SetNoSavePlusTypeVisibility(false)
+        IniWrite(NoSavePlus, iniFile, "Options", "NoSavePlus")
+        IniWrite(NoSavePlusBasic, iniFile, "Options", "NoSavePlusBasic")
+        IniWrite(NoSavePlus_BinFileReinitialized, iniFile, "Options", "NoSavePlus_BinFileReinitialized")
+        ClearWipeoutFlagsFromIni(, true)
+        if (noSave)
+            DisableNoSaveMode()
+        UpdateGlobalStatus(false, , , , true)
+
+        MsgBox "NoSave+ reset success and set to Basic mode.", "NoSave+ Reset", 64 | 0x1000
+
+        try guiApp.Restore()
+    }
 }
 
 ShouldDisableNoSavePlus() {
@@ -504,7 +580,8 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
 
     global xBtnMisc, btnReturnToVaultOps
     global topLeft, topRight, midLeft, midRight, bottomLeft, bottomRight
-    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle, noSavePlusToggle
+    global arrowUp, arrowDown, noSaveTooltipToggle, debugToggle, noSavePlusToggle,
+        picNoSavePlusType, picNoSavePlusReset
 
     try {
         switch mouseOverHwnd {
@@ -556,6 +633,15 @@ OnSetCursorMiscSettings(mouseOverHwnd) {
                 return True
 
             case SafeCtrlHwnd(noSavePlusToggle):
+                DllCall("SetCursor", "Ptr", hCursorHand)
+                return True
+
+            case SafeCtrlHwnd(picNoSavePlusType):
+                DllCall("SetCursor", "Ptr", hCursorHand)
+                return True
+
+            case SafeCtrlHwnd(picNoSavePlusReset):
+                ToolTip("Reset NoSave+", , , 19)
                 DllCall("SetCursor", "Ptr", hCursorHand)
                 return True
 

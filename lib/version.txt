@@ -1,4 +1,5 @@
-4.267.0
+4.267.67
 Added NoSave+, which detects heist wipeout states and warns when a heist is unsafe to replay
-Added support for 5:4 screens
+Added support for 5:4 displays
 Fixed issues with puzzle markers
+Fixed issues with multi-monitor setups

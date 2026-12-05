@@ -897,8 +897,8 @@ Init() {
         y := pos.y
 
         global hackMode, fingerprintMode, scriptsEnabled, ledgeGrabEnabled, noSave, manualKey, noSaveKey, ledgeGrabKey,
-            autoHackKey, resetKey, hackInProgress, heist, unsupportedResolution,
-            ledgeGrabInProgress, wipeOutCheckRequired, calibInProgress
+            autoHackKey, resetKey, hackInProgress, heist, unsupportedResolution, ledgeGrabInProgress,
+            wipeOutCheckRequired, calibInProgress, NoSavePlus, NoSavePlusBasic, globalHeistState
 
         global readableAutoHackKey, readableManualKey, readableResetKey,
             readableNoSaveKey, readableLedgeGrabKey, readableScriptsKey
@@ -908,11 +908,16 @@ Init() {
             return
         }
 
+        showNoSavePlusStatus := NoSavePlus && NoSavePlusBasic
+
         ; noSaveText := noSave ? "NoSave enabled" : "NoSave disabled"
-        if (wipeOutCheckRequired)
+        if (wipeOutCheckRequired && !showNoSavePlusStatus)
             noSaveText := "Press " readableNoSaveKey " to check heist wipeout status"
         else
             noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
+
+        if (showNoSavePlusStatus)
+            noSaveText .= "`nHeist state: " globalHeistState
 
         ledgeGrabText := ledgeGrabEnabled ? "`nPress " readableLedgeGrabKey " to " (ledgeGrabInProgress ? "stop" :
             "initiate") " Ledge Grab" : ""

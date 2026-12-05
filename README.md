@@ -2,12 +2,8 @@
 
 [![GitHub release](https://img.shields.io/github/v/release/infpdev/gtao-heist-toolkit?style=for-the-badge)](https://github.com/infpdev/gtao-heist-toolkit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/infpdev/gtao-heist-toolkit/total?style=for-the-badge)](https://github.com/infpdev/gtao-heist-toolkit/releases/latest) [![Buy me a coffee](https://img.shields.io/badge/Feed-My%20Cat-ff69b4?style=for-the-badge&logo=githubsponsors)](https://github.com/sponsors/infpdev)
 
-> "Because remembering fingerprints was more annoying than writing a script xd"
-
-> An automation tool for GTA Online heist puzzles, built with AutoHotkey v2<br>
-> An upgraded version of the standalone script **"GTA Casino Solver v2"**<br>
-> Now supports all 5:4, 16:9, 16:10, and 21:9 (ultrawide) monitors through the OpenCV detection engine
-
+> [!NOTE]
+>  VaultOps is now in maintenance. No further features are planned, but existing functionality will continue to be maintained. Bug reports are still welcome!
 
 <br>
 <p align="center"><b>Video Tutorials</b></p>
@@ -70,6 +66,7 @@ This repository includes:
     - [Plug and Play (TL;DR)](#plug-and-play-tldr)
   - [Detailed Toolkit Usage](#detailed-toolkit-usage)
     - [NoSave+](#nosave)
+      - [NoSave Tutorials](#nosave-tutorials)
     - [Ledge Grab Automation](#ledge-grab-automation)
     - [Fingerprint / Keypad solvers](#fingerprint--keypad-solvers)
     - [Hotkeys \& Controls](#hotkeys--controls)
@@ -167,11 +164,11 @@ Provided as-is, with no guarantees.
 ## How to Use VaultOps
 
 > 🔍 VirusTotal scan (for transparency only. AutoHotkey automation tools are commonly flagged by heuristic engines):
-> https://www.virustotal.com/gui/file/59c6483bcbcb27dfe0e319f46ec364dc82df60e5e5f084a5784b23d32771cb3c
+> https://infpdev.netlify.app/?vt=vaultOps
 
 
 <p align="center">
-  <img src="lib/static/vaultOpsUI.png" width="100%" style="max-width: 800px;" alt="VaultOps Main Interface">
+  <img src="lib/static/vaultOpsUI.png" width="100%" style="max-width: 800px;" alt="VaultOps UI">
 </p>
 
 ### Plug and Play (TL;DR)
@@ -205,15 +202,15 @@ Provided as-is, with no guarantees.
 >
 > **One-Time Setup**
 >
-> After completing your heist setups, force a save → switch to Story Mode → return to GTA Online
+> After completing your heist setups, force a save with NoSave disabled → switch to Story Mode → return to GTA Online.
 >
-> **New Flow:** Run script before starting the heist → clear wipeout state if shown → enable NoSave → complete heist → switch to Story Mode → disable NoSave → return to GTA Online → force save → switch to Story Mode again → return to GTA Online → trigger wipeout check if applicable
+> **New Flow:** Run VaultOps before starting the heist → check the heist state and kill GTA if it's already unsafe → enable NoSave → complete the heist → switch to Story Mode → disable NoSave → return to GTA Online → force a save → switch to Story Mode again → return to GTA Online → if the heist state is still unsafe, kill GTA before replaying.
 >
-> **Wipeout State:** It's a state that will reset your heist if you replay it without clearing it first. Whenever your heist is in *Wipeout State*, you will see a warning and be unable to enable NoSave until it is cleared
+> **Wipeout State:** It's a state that will reset your heist if you replay it without clearing it first. Whenever your heist is in *Wipeout State*, you will see the main tooltip show "Heist state: Unsafe".
 
 <br>
 
-1. Run the script **before starting the heist**, so that NoSave+ can check for and clear any **wipeout state** from previous replays. If you start the script after starting the heist, NoSave+ may require force-closing the game to clear the wipeout state, which may be inconvenient.
+1. Run the script **before starting the heist**, so that NoSave+ can check for wipeout state and show you the heist state. If you start the script after starting the heist, NoSave+ may require force-closing the game to clear the wipeout state, which may be inconvenient.
 
 2. Enable **NoSave** either from the app or using the hotkey, which is `]` by default, during the heist.
 
@@ -222,9 +219,6 @@ Provided as-is, with no guarantees.
 4. After receiving the payment and returning to freeroam, switch to **Story Mode** while keeping NoSave enabled.
 
 5. Once Story Mode loads, disable **NoSave**.
-
-   - NoSave+ will keep track of the wipeout check and show a **Wipeout check pending** tooltip when the check needs to be performed.
-   - For missions that don't require the additional wipeout check, you can continue normally.
 
 6. Return to **GTA Online**.
 
@@ -235,14 +229,10 @@ Provided as-is, with no guarantees.
 
 8. Switch to **Story Mode** (without enabling NoSave this time), then return to **GTA Online**.
 
-   - NoSave+ will check for a wipeout state and show a **Safe to replay heists** tooltip if the heist is safe to replay.
-   - If you still see **Wipeout check pending**, continue to the next step.
+   - The main tooltip should show "**Heist state: Safe**" after the additional Story Mode transition, indicating that your heist is safe to replay.
+   - If it still says "**Heist state: Unsafe**", follow the next step.
 
-9. If a **Wipeout check pending** tooltip is shown, press `]` to perform the wipeout check.
-
-   - If you see **Safe to replay heists**, your heist is safe to replay.
-   - If NoSave+ detects a **wipeout state**, it will show a warning and ask whether you want to clear it. Selecting **Yes** will close the game and clear the wipeout state. You can then restart GTA V and replay the heist.
-   - If no wipeout check is pending, you can safely continue replaying the heist.
+9. If the tooltip shows "**Heist state: Unsafe**", simply switch to vaultOps and click on the **Kill GTA V** button. It will close GTA and clear the wipeout state. You can then restart GTA V and replay the heist.
 
 <br>
 
@@ -254,9 +244,7 @@ Provided as-is, with no guarantees.
 
 The old method is where you switch to **Story Mode once** and replay the heist immediately. The new method requires a **force-save** and an **extra switch to Story Mode**.
 
-So NO. Don't use the new method right away. Run the script - you will see a warning asking if you want to clear the wipeout state. If you select **Yes**, it will kill the game and clear the wipeout state, allowing you to use the new method. If you select **No**, you will not be able to use NoSave again until you clear the wipeout state.
-
-Make sure you finish whatever you are doing, then press `]` to trigger the warning again and select **Yes** to kill the game and clear the wipeout state.
+So no. Before using the new method, run VaultOps and click the **Kill GTA V** button to clear the existing wipeout state. You can then replay the heist using the new method.
 
 </details>
 
@@ -272,7 +260,7 @@ Yes. Other players can join the heist normally, but only the host should enable 
 
 Most players enable NoSave a few seconds before reaching the buyer/destination, but you can also enable it at any point during the heist.
 
-If NoSave+ is enabled, you will see a **Wipeout state detected** tooltip near the end of the heist. You can enable NoSave at any point after that, but make sure to enable it **before the payment cutscene**.
+If NoSave+ is enabled, you will see the tooltip show "**Heist state: Unsafe**" near the end of the heist. You can enable NoSave at any point after that, but make sure to enable it **before the payment cutscene**.
 
 </details>
 
@@ -290,7 +278,10 @@ It is highly likely that you forgot to force a save after completing your heist 
 
 </details><br>
 
-**Post-Patch Tutorial:** https://youtu.be/6ZYJPmXAMu4
+#### NoSave Tutorials
+
+- **Post-Patch Tutorial:** https://youtu.be/6ZYJPmXAMu4
+- **NoSave+ Basic Tutorial:** https://youtu.be/iGS-IDx31I0
 
 **Behavior:**
 - Works by temporarily blocking network communication  
@@ -404,7 +395,7 @@ All hotkeys are customizable.
 |---|---|---|
 | Tooltip Position | Choose where the main VaultOps tooltip appears on the screen | Supports six screen positions: Top-Left, Top-Right, Bottom-Left, Bottom-Right, Center-Left, Center-Right |
 | Tooltip Y Offset | Adjust the vertical position of status tooltips | Useful for avoiding overlap with in-game HUD elements or display burn-in |
-| NoSave+ | Detects wipeout states and warns when needed | Performs additional wipeout checks for Cayo Perico, Diamond Casino, and Kortz Center. Other missions such as Dr. Dre and Cluckin' Bell do not require the additional check|
+| NoSave+ | Detects wipeout states and warns when needed | Performs additional wipeout checks for Cayo Perico, Diamond Casino, and Kortz Center. Other missions such as Dr. Dre and Cluckin' Bell do not require the additional check. A toggle button lets you switch between the Basic and Advanced modes. Basic mode is recommended for new users. |
 | NoSave Tooltip | Enables an always-on-top tooltip for NoSave status | Displays a green tooltip at the top center when NoSave is active |
 | Debug Mode | Enables debug mode for troubleshooting | Shows extra debug tooltips for troubleshooting / bug reporting |
 
@@ -487,7 +478,7 @@ Want to run or modify the project locally? Follow these steps:
 ## Architecture
 
 ```
-_src/
+vaultOps/
 │
 ├─ 1920x1080/, 1600x900/, 1366x768/   # Legacy AHK template assets for supported 16:9 resolutions
 │
@@ -607,8 +598,6 @@ This project builds upon existing ideas and implementations in the community:
 
 - **Fingerprint / Keypad detection:** Inspired by  
   https://github.com/gbs0/gta_casino_solver
-
-- **OpenCV:** Inspired by VKit (https://github.com/ItsCEED/vkit-toolbox)
 
 This project extends those implementations with:
 - Automatic solving algorithms

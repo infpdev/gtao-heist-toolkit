@@ -432,7 +432,7 @@ CustomTooltip(text := '', x := 0, y := 0, id := 1) {
             y -= (tooltipHeight > 0 ? tooltipHeight : 100) // 2
         }
 
-        y := Max(0, Min(A_ScreenHeight, y))
+        y := Max(0, Min(A_ScreenHeight - 1, y))
     }
 
     hwnd := ToolTip(text, x, y, id)
@@ -471,14 +471,14 @@ getToolTipPos(pos) {
             x := 0
             y := A_ScreenHeight
         case 4:
-            x := A_ScreenWidth
+            x := A_ScreenWidth - 1
             y := 0
         case 5:
-            x := A_ScreenWidth
+            x := A_ScreenWidth - 1
             y := A_ScreenHeight // 2
         case 6:
-            x := A_ScreenWidth
-            y := A_ScreenHeight
+            x := A_ScreenWidth - 1
+            y := A_ScreenHeight - 1
     }
     return { x: x, y: y }
 }

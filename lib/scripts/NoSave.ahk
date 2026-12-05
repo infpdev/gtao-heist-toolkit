@@ -12,6 +12,7 @@
     global startNextSearchFromOffset := 0, newPlayer := false
     global calibInProgress := false, shouldInvertWipeoutOffsets := false
     global lastCalib := 0
+    global globalHeistState := "Initializing"
 
     SafeSetVar(&wipeOutCheckRequired, false)
     SafeSetVar(&prevSafeToReplay, true)
@@ -415,10 +416,40 @@
      * @returns {boolean} True if NoSave+ is initialized successfully, false otherwise.
      */
     InitNoSavePlus() {
-        global wipeOutCheckRequired, NoSavePlus
+        global wipeOutCheckRequired, NoSavePlus, NoSavePlus_BinFileReinitialized, calibInProgress
 
         if (!NoSavePlus)
             return false
+
+        if (!WipeoutPatchNoteShown && (!isBeta || debug)) {
+            ShowWipeoutTutorialPrompt()
+            IniWrite(1, iniFile, "Options", "WipeoutPatchNoteShown")
+        }
+
+        if (!NoSavePlus_BinFileReinitialized) {
+            DeleteBinFile()
+            if (!NoSavePlus_BinFileReinitialized)
+                return false
+        }
+
+        if (NoSavePlusBasic) {
+            calibInProgress := false
+            InitNoSavePlusBasic()
+        }
+        else
+            InitNoSavePlusAdvanced()
+
+        UpdateGlobalStatus(false, , , , true)
+        return true
+    }
+
+    InitNoSavePlusBasic() {
+        try FindPotentialWipeoutValues()
+        ; globalHeistState := CheckWipeoutFlag(0, true, true)
+        TogglePCSettingsWatcher(true)
+    }
+
+    InitNoSavePlusAdvanced() {
 
         res := CalibrateOffsets()
 
@@ -434,8 +465,78 @@
                 wipeOutCheckRequired := true
         }
 
+    }
+
+    DeleteBinFile() {
+        global NoSavePlus_BinFileReinitialized, calibInProgress
+        binFile1 := GetLatestBin("LEGACY")
+        binFile2 := GetLatestBin("ENHANCED")
+
+        if (!FileExist(binFile1) && !FileExist(binFile2)) {
+            NoSavePlus_BinFileReinitialized := true
+            IniWrite(true, iniFile, "Options", "NoSavePlus_BinFileReinitialized")
+            return true
+        }
+
+        result := MsgBox(
+            "NoSave+ needs to delete the current PC_Settings.bin file before it can function properly.`n`n"
+            . "This will reset a few settings such as brightness and audio preferences.`n`n"
+            . "Do you want to continue?",
+            "NoSave+ Initialization", 4 | 256 | 0x40 | 0x1000)
+
+        if (result != "Yes") {
+            ToggleNoSavePlus(, , true)
+            return false
+        }
+
+        calibInProgress := true
         UpdateGlobalStatus(false, , , , true)
-        return true
+
+        ClearWipeoutFlagsFromIni(, true)
+        if (isGtaRunning()) {
+            res := MsgBox(
+                "NoSave+ needs to initialize, but is unable to delete PC_Settings.bin since GTA is running.`n`n"
+                . "Feel free to finish whatever you are doing before pressing YES.`n`n"
+                . "Would you like to close the game now?"
+                ,
+                "NoSave+ Initialization", 4 | 256 | 0x40)
+
+            if (res != "Yes")
+                return false
+
+            res := KillGta()
+            killed := res[1]
+
+            if (!killed) {
+                MsgBox "Failed to close GTA, NoSave+ will not initialize itself until vaultOps restarts. Feel free to restart vaultOps if you want to try again.",
+                    "NoSave+ Initialization", 48
+                ToggleNoSavePlus(, , true)
+            }
+
+        }
+
+        if (binFile1) {
+            FileDelete(binFile1)
+        }
+
+        if (binFile2) {
+            FileDelete(binFile2)
+        }
+
+        if (!FileExist(binFile1) && !FileExist(binFile2)) {
+            NoSavePlus_BinFileReinitialized := true
+            IniWrite(true, iniFile, "Options", "NoSavePlus_BinFileReinitialized")
+            MsgBox "NoSave+ initialization complete.`n`n"
+                . "Please force-save your game by pressing ALT + F4 in an online session, after clicking OK.`n`n"
+                .
+                'You might have to force-save up to twice, until the`n"Heist state" changes from "Unknown" to "Safe"',
+                "NoSave+ Initialization", 64
+            return true
+        } else {
+            MsgBox "Failed to delete PC_Settings.bin file. NoSave+ will not initialize itself until vaultOps restarts. Feel free to restart vaultOps if you want to try again.",
+                "NoSave+ Initialization", 48
+            return false
+        }
     }
 
     /**
@@ -450,7 +551,7 @@
     IsSafeToReplay(gtaType := 0, showWarning := true, skipModification := false, startUpCheck := false) {
         global WipeoutPatchNoteShown, wipeOutCheckRequired, prevSafeToReplay, heistInWipeoutState, NoSavePlus
 
-        if (!NoSavePlus)
+        if (!NoSavePlus || NoSavePlusBasic)
             return true
 
         try {

@@ -324,7 +324,7 @@ ShowExitWhileCalibratingWarning() {
 ShowWipeoutTutorialPrompt() {
     result := MsgBox(
         "You've discovered NoSave+`n`n"
-        . "NoSave+ was added in v4.267.0.`n"
+        . "NoSave+ was added in v4.267.67.`n"
         . "It checks the wipeout state of your heist to ensure your heist is safe to replay.`n`n"
         . "Would you like to watch a tutorial about how it is used?`n`n"
         . "This prompt will only be shown once.`n",
@@ -333,7 +333,7 @@ ShowWipeoutTutorialPrompt() {
     )
 
     if (result = "Yes") {
-        Run("https://infpdev.netlify.app?vaultOps=6")
+        Run("https://infpdev.netlify.app?vaultOps=4")
         return true
     }
 

@@ -29,8 +29,14 @@ global NoSavePatchNoteShown := IniRead(iniFile, "Options", "NoSavePatchNoteShown
 ; Boolean state for whether the Wipeout state feature note has been shown
 global WipeoutPatchNoteShown := IniRead(iniFile, "Options", "WipeoutPatchNoteShown", false)
 
+; Boolean state for whether the bin file has been deleted to initialize NoSave+
+global NoSavePlus_BinFileReinitialized := IniRead(iniFile, "Options", "NoSavePlus_BinFileReinitialized", false)
+
 ; Boolean state for whether the NoSave+ should be enabled
 global NoSavePlus := IniRead(iniFile, "Options", "NoSavePlus", true)
+
+; Boolean state for whether the NoSave+ should be enabled in basic or advanced mode
+global NoSavePlusBasic := IniRead(iniFile, "Options", "NoSavePlusBasic", true)
 
 /** @vaultOps
  *  Boolean state for whether the main scripts are enabled, can be toggled with the assigned hotkey<br>

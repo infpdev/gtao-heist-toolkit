@@ -14,8 +14,8 @@ if !A_IsAdmin {
     ExitApp
 }
 
-global ver := "4.267.0"
-global isBeta := true
+global ver := "4.267.67"
+global isBeta := false
 
 MAJOR_UPDATE_REQUIRED := 3
 PARTIAL_BUT_MANDATORY := 2
@@ -199,5 +199,5 @@ autoUpdate() {
 }
 
 isStandalone() {
-    return !FileExist(A_ScriptDir "\lib\vaultOpsUpdater.exe")
+    return !InStr(A_ScriptName, "vaultOps")
 }

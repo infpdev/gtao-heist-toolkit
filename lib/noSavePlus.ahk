@@ -9,10 +9,14 @@ CalibrateOffsets() {
     global WFEnhanced, WFLegacy, PWFEnhanced, PWFLegacy
     global calibInProgress, NoSavePlus, shouldInvertWipeoutOffsets, invertFlagsStartedAt
     global wipeOutCheckRequired, prevSafeToReplay
-    global startNextSearchFromOffset, newPlayer
+    global startNextSearchFromOffset, newPlayer, WipeoutPatchNoteShown
 
     if (!NoSavePlus)
         return [false, "NoSave+ is disabled"]
+
+    if (NoSavePlusBasic) {
+        return [false, "NoSave+ in basic mode"]
+    }
 
     if (newPlayer) {
         DebugMsgBox "Skipping calib (NEW PLAYER)"
@@ -21,6 +25,7 @@ CalibrateOffsets() {
 
     if (!WipeoutPatchNoteShown && (!isBeta || debug)) {
         watchedVideo := ShowWipeoutTutorialPrompt()
+        WipeoutPatchNoteShown := true
         IniWrite(1, iniFile, "Options", "WipeoutPatchNoteShown")
     } else
         watchedVideo := false
@@ -129,7 +134,16 @@ CalibrateOffsets() {
     }
 
     TryAutoCalib() {
-        flagStart := GetFlagStartOffset()
+
+        binFile := GetLatestBin(gtaType)
+
+        ; MsgBox binFile
+        if (!binFile || !FileExist(binFile)) {
+            LoopTillPCSettingsFound()
+            return [false, "No valid pc_settings.bin file found"]
+        }
+
+        flagStart := GetFlagStartOffset(binFile)
 
         if (!flagStart && recalibrationNeededFor) {
             MsgBox "Error: Could not find a valid pc_settings.bin file.`n`n"
@@ -226,11 +240,13 @@ CalibrateOffsets() {
 
                 if (potentialValues = "NEW_PLAYER" || (Type(potentialValues) = "Array" && !potentialValues.Length)) {
 
-                    MsgBox "NoSave+ detected that you are a new player and have not yet started any heists.`n`n"
+                    MsgBox "NoSave+ couldn't detect a valid wipeout state.`n`n"
                         .
                         "Please start a heist (Cayo, Casino or Kortz) reach the end to allow NoSave+ to calibrate the wipeout flags.`n`n"
                         .
-                        "Once you reach the end of the heist, you will see a message indicating that NoSave+ has detected the wipeout state and you can enable NoSave.",
+                        "Once you reach the end of the heist, you will see a message indicating that NoSave+ has detected the wipeout state and you can enable NoSave.`n`n"
+                        .
+                        "If you have already completed a heist, yet you see this message, consider restting NoSave+ and starting a new heist to allow NoSave+ to calibrate the wipeout flags.",
                         "NoSave+ Calibration", 48 | 0x1000
 
                     newPlayer := true
@@ -516,7 +532,7 @@ FindPotentialWipeoutValues(gtaType := 0, flagSearchStart := 0) {
  * @param {boolean} startUpCheck - Whether this is a startup check.
  * @returns {boolean} True if the heist is safe to replay, otherwise false.
  */
-CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
+CheckWipeoutFlag(gtaType := 0, startUpCheck := false, forBasic := false) {
     static lastKnownIsSafe := true, calibMsgShown := false
 
     global prevSafeToReplay, heistInWipeoutState
@@ -530,7 +546,7 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
 
     binFilePath := GetLatestBin(gtaType)
     if (!binFilePath)
-        return true
+        return forBasic ? "Uninitialized" : true
 
     wasGtaRunning := gtaType != 0
 
@@ -539,11 +555,11 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
 
     ; Nothing changed since the previous lookup.
     if ((!startUpCheck && !calibInProgress) && (binFilePath = previousPath) && !DidPCSettingsChange())
-        return lastKnownIsSafe
+        return forBasic ? globalHeistState : lastKnownIsSafe
 
     file := FileOpen(binFilePath, "r")
     if !file
-        return true
+        return forBasic ? "Uninitialized" : true
 
     try {
         wipeoutFlagOffsets := []
@@ -589,7 +605,8 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
             file.Close()
             previousPath := binFilePath
             lastKnownIsSafe := false
-            return false
+
+            return forBasic ? "Unsafe" : false
         }
 
         ; ---------------------------------------------------------------
@@ -604,6 +621,7 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
 
         if (potentialValues.Length <= 1) {
             FindPotentialWipeoutValues(gtaType)
+            ValidatePotentialWipeoutValues(gtaType)
 
             if (gtaType = "ENHANCED")
                 potentialValues := PWFEnhanced
@@ -667,11 +685,12 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
             }
 
             lastKnownIsSafe := false
-            return false
+
+            return forBasic ? "Unsafe" : false
         }
 
         lastKnownIsSafe := true
-        return true
+        return forBasic ? (potentialValues.Length ? "Safe" : "Unknown") : true
 
     } catch as err {
         try file.Close()
@@ -680,7 +699,7 @@ CheckWipeoutFlag(gtaType := 0, startUpCheck := false) {
         else
             MsgBox "Error in CheckWipeoutFlag. Please mention this if you decide to report a bug.`n`n"
                 . "Error message: " err.Message, "NoSave+ Error", 16
-        return true
+        return forBasic ? "Error" : true
     }
 }
 
@@ -697,8 +716,7 @@ ResetHeistFlag(gtaType := 0) {
         return false
 
     if (!wipeoutFlagOffsets.Length) {
-        DebugMsgBox "No wipeout flag offsets found. Cannot reset heist flag."
-
+        ; DebugMsgBox "No wipeout flag offsets found. Cannot reset heist flag."
         return false
     }
 
@@ -944,10 +962,6 @@ GetFlagStartOffset(binFilePath := 0) {
         binFilePath := GetLatestBin()
 
     if (!binFilePath || !FileExist(binFilePath)) {
-        MsgBox "Error: Could not find a valid pc_settings.bin file.`n`n"
-            . "NoSave+ will be unavailable until a valid pc_settings.bin file is found.", "NoSave+ Error", 16
-
-        ToggleNoSavePlus(, , true)
         return 0
     }
 
@@ -995,9 +1009,9 @@ GetFlagStartOffset(binFilePath := 0) {
             timestamp2 := NumGet(data, timestamp2Offset, "UInt")
             timestamp3 := NumGet(data, timestamp3Offset, "UInt")
 
-            ; All three are within ±10 seconds of the first.
-            secondValid := Abs(timestamp2 - timestamp1) <= 10
-            thirdValid := Abs(timestamp3 - timestamp1) <= 10
+            ; All three are within ±60 seconds of the first.
+            secondValid := Abs(timestamp2 - timestamp1) <= 60
+            thirdValid := Abs(timestamp3 - timestamp1) <= 60
 
             ; -----------------------------------------------------------
             ; Type 1:
@@ -1135,10 +1149,12 @@ ArmAutoCalibOnGtaRun() {
  * @returns {boolean} True if the watcher was successfully enabled or disabled, false otherwise.
  */
 TogglePCSettingsWatcher(shouldEnable) {
-    static settingsChangedFn := CheckPCSettingsChanged
-    global pcSettingsPath, pcSettingsLastModified, NoSavePlus
+    static settingsChangedFnBasic := CheckPCSettingsChangedBasic
+    static settingsChangedFnAdvanced := CheckPCSettingsChangedAdvanced
+    global pcSettingsPath, pcSettingsLastModified, NoSavePlus, globalHeistState
 
-    SetTimer(settingsChangedFn, 0)
+    SetTimer(settingsChangedFnBasic, 0)
+    SetTimer(settingsChangedFnAdvanced, 0)
 
     if (!shouldEnable) {
         return true
@@ -1146,13 +1162,36 @@ TogglePCSettingsWatcher(shouldEnable) {
 
     pcSettingsPath := GetLatestBin()
 
-    if (!pcSettingsPath)
+    if (!pcSettingsPath) {
+        globalHeistState := "Uninitialized"
+        LoopTillPCSettingsFound()
         return false
+    }
 
     pcSettingsLastModified := FileGetTime(pcSettingsPath, "M")
 
-    SetTimer(settingsChangedFn, 2000)
+    if (NoSavePlusBasic)
+        SetTimer(settingsChangedFnBasic, 2000)
+    else
+        SetTimer(settingsChangedFnAdvanced, 2000)
+
     return true
+}
+
+LoopTillPCSettingsFound() {
+    if (!NoSavePlus)
+        return
+
+    pcSettingsPath := GetLatestBin()
+
+    if (!pcSettingsPath) {
+        SetTimer(() => LoopTillPCSettingsFound(), -2000)
+    } else {
+        if (NoSavePlusBasic)
+            TogglePCSettingsWatcher(true)
+        else
+            CalibrateOffsets()
+    }
 }
 
 /**
@@ -1160,7 +1199,68 @@ TogglePCSettingsWatcher(shouldEnable) {
  * If the settings file has changed, it checks if the wipeout state is safe to replay and updates the global status.
  * If recalibration is needed, it finds potential wipeout values and checks the wipeout flag again.
  */
-CheckPCSettingsChanged() {
+CheckPCSettingsChangedBasic() {
+
+    static lastKnownFileSize := 0
+    static lastKnownFilePath := ""
+
+    global pcSettingsPath, pcSettingsLastModified, prevSafeToReplay, wipeOutCheckRequired, hackInProgress, noSave
+    global calibInProgress, lastCalib, startNextSearchFromOffset, globalHeistState
+
+    if (!NoSavePlus)
+        return
+
+    if (!FileExist(pcSettingsPath)) {
+        globalHeistState := "Uninitialized"
+        return
+    }
+
+    if (hackInProgress)
+        return
+
+    modified := FileGetTime(pcSettingsPath, "M")
+    newFileSize := FileGetSize(pcSettingsPath)
+
+    ; Reset the stored file size when switching between PC_Settings.bin files.
+    if (pcSettingsPath != lastKnownFilePath) {
+        lastKnownFilePath := pcSettingsPath
+        lastKnownFileSize := newFileSize
+    }
+
+    oldFileSize := lastKnownFileSize
+    sizeChanged := newFileSize != oldFileSize
+    modifiedChanged := modified != pcSettingsLastModified
+
+    ; Remember the new file state.
+    lastKnownFileSize := newFileSize
+
+    ; Validate the existing candidates when the file was modified.
+    if (modifiedChanged)
+        ValidatePotentialWipeoutValues()
+
+    ; A file-size change means we should rescan.
+    if ((startNextSearchFromOffset || sizeChanged)
+    && !calibInProgress
+    && (A_TickCount - lastCalib > 30000)) {
+        FindPotentialWipeoutValues()
+    }
+
+    prevGlobalHeistState := globalHeistState
+    globalHeistState := CheckWipeoutFlag(0, false, true)
+
+    ; ShowCenteredNoSaveTooltip "previous: " prevGlobalHeistState "`ncurrent: " globalHeistState, 17
+
+    if (prevGlobalHeistState != globalHeistState) {
+        UpdateGlobalStatus(false, , , , true)
+    }
+}
+
+/**
+ * @description Checks if the GTA settings file has changed and validates the wipeout state accordingly.
+ * If the settings file has changed, it checks if the wipeout state is safe to replay and updates the global status.
+ * If recalibration is needed, it finds potential wipeout values and checks the wipeout flag again.
+ */
+CheckPCSettingsChangedAdvanced() {
 
     static lastKnownHeist := 0
     static tooltipShown := false
@@ -1213,11 +1313,6 @@ CheckPCSettingsChanged() {
             "Recalibrating wipeout flags due to potential changes in GTA settings file.`n`n"
             . "Reasons:`n"
             . "- startNextSearchFromOffset: " startNextSearchFromOffset "`n"
-            . "- needsReScan: " needsReScan "`n"
-            . "- sizeChanged: " sizeChanged "`n"
-            . "- modifiedChanged: " modifiedChanged "`n"
-            . "- old file size: " oldFileSize "`n"
-            . "- new file size: " newFileSize "`n"
             . "- calibInProgress: " calibInProgress "`n"
             . "- lastCalib: " lastCalib "`n"
             . "- A_TickCount: " A_TickCount
@@ -1396,21 +1491,25 @@ WriteWipeoutFlagsToIni() {
  * @description Clears the wipeout flags from the ini file for the specified GTA type.
  * @param {number} gtaType - Optional GTA type (0 = auto-detect, LEGACY, ENHANCED). Defaults to 0.
  */
-ClearWipeoutFlagsFromIni(gtaType := 0) {
-    global iniFile
+ClearWipeoutFlagsFromIni(gtaType := 0, all := false) {
+    global iniFile, WFEnhanced, WFLegacy, PWFEnhanced, PWFLegacy
 
-    if (!gtaType)
+    if (!gtaType && !all)
         gtaType := getGtaType()
 
-    DebugMsgBox "Clearing wipeout flags from ini for GTA type: " gtaType
+    ; DebugMsgBox "Clearing wipeout flags from ini for GTA type: " gtaType
 
-    if (gtaType = "ENHANCED") {
+    if (gtaType = "ENHANCED" || all) {
+        WFEnhanced := 0
+        PWFEnhanced := []
         IniDelete(iniFile, "WipeoutFlags", "WFEnhanced")
         IniDelete(iniFile, "WipeoutFlags", "PWFEnhanced")
         IniDelete(iniFile, "WipeoutFlags", "BWFEnhanced")
 
     }
-    else if (gtaType = "LEGACY") {
+    if (gtaType = "LEGACY" || all) {
+        WFLegacy := 0
+        PWFLegacy := []
         IniDelete(iniFile, "WipeoutFlags", "WFLegacy")
         IniDelete(iniFile, "WipeoutFlags", "PWFLegacy")
         IniDelete(iniFile, "WipeoutFlags", "BWFLegacy")

@@ -130,8 +130,8 @@ buildVaultOps() {
         createStandalonePackages(quotedBase, parentDir, packageStandalone, useOriginalClasses, buildVaultOpsExe)
 
     UpdateSizesOfEachScript()
-    if (scanVirusTotal)
-        RunScan(vaultOpsInstaller)
+    ; if (scanVirusTotal)
+    ;     RunScan(vaultOpsInstaller)
 
     FocusOrOpenFolder(parentDir "\dist")
 
