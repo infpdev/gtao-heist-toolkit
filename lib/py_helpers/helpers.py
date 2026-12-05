@@ -8,7 +8,7 @@ import mss
 import numpy as np
 import win32gui
 import win32ui
-from gta_helpers import get_gta, write_crash_log
+from gta_helpers import get_gta, get_gta_monitor, write_crash_log
 
 dpi_awareness_set = False
 
@@ -40,7 +40,7 @@ def prepare_detection_image(scale=1.0, img=None):
     if img is None:
         with mss.mss() as sct:
             # Capture the entire screen
-            monitor = sct.monitors[1]  # Primary monitor
+            monitor = get_gta_monitor(sct) or sct.monitors[1]  # Primary monitor
             screenshot = sct.grab(monitor)
             img = np.array(screenshot)
             # mss returns BGRA, convert to RGB

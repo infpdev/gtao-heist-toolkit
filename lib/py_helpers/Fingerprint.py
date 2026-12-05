@@ -186,11 +186,11 @@ def main(debug=False):
 if __name__ == "__main__":
     img = None
     base_dir = os.path.dirname(__file__)
-    img_path = os.path.join(base_dir, "zCasinoTest.png")
+    # img_path = os.path.join(base_dir, "zCasinoTest.png")
 
-    img = cv2.imread(img_path)
+    # img = cv2.imread(img_path)
     # BGR -> RGB
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    # img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
     # processed = prepare_image(scale=0.5, image=None, should_capture_window=True)
     # if processed is None:

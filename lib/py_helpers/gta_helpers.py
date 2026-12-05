@@ -73,6 +73,35 @@ def get_gta():
     return GTA_HWND, GTA_NAME
 
 
+def get_gta_monitor(sct):
+    """Returns the MSS monitor containing the GTA V window, or None."""
+    hwnd, _ = get_gta()
+
+    if not hwnd:
+        return None
+
+    try:
+        left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+
+        # Use the centre of the GTA window to identify its monitor.
+        center_x = (left + right) // 2
+        center_y = (top + bottom) // 2
+
+        for monitor in sct.monitors[1:]:
+            mon_left = monitor["left"]
+            mon_top = monitor["top"]
+            mon_right = mon_left + monitor["width"]
+            mon_bottom = mon_top + monitor["height"]
+
+            if mon_left <= center_x < mon_right and mon_top <= center_y < mon_bottom:
+                return monitor
+
+    except Exception as e:  # noqa: BLE001
+        write_debug_log(f"get_gta_monitor() exception: {e}")
+
+    return None
+
+
 debug_log_path = os.path.join(os.getcwd(), "zDebug.log")
 
 
