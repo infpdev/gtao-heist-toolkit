@@ -46,6 +46,8 @@ class FingerprintSolver {
     mode := "idle"
     scrW := A_ScreenWidth
     scrH := A_ScreenHeight
+    visibleWidth := 0
+    widthOffset := 0
 
     counter := 0
     delay := 0
@@ -96,6 +98,9 @@ class FingerprintSolver {
 
         this.isShuttingDown := false
         this.isBusy := false
+
+        this.visibleWidth := this.scrH * (16 / 9)
+        this.widthOffset := (this.scrW - this.visibleWidth) / 2
 
         this.Idle()
     }
@@ -265,6 +270,9 @@ class FingerprintSolver {
             }
 
             positions := GetResFromOpenCV(OpenCVCmd.FINGERPRINT)
+            ; Stop execution to avoid stale tooltips on the screen
+            if (this.isShuttingDown)
+                return
             if (positions != -1) {
                 if (this.autoStarted)
                     this.autoStarted := false
@@ -693,6 +701,7 @@ class FingerprintSolver {
     }
 
     markPrint(slot, N) {
+        global is16to9, debug
         ; debug := false
 
         static slots := [{ x: 0.227, y: 0.293, arrow: "▶" }, { x: 0.389, y: 0.293, arrow: "◀" }, { x: 0.227, y: 0.426,
@@ -710,11 +719,21 @@ class FingerprintSolver {
         if (A_ScreenWidth == 1366)
             lowResX := this.Adjust((N > 10 && !debug) ? 0.175 : 0.177, 0.9)
 
-        tTipX := slotData.x * this.scrW
+        ; calculate the visible width of the 16:9 area on the screen, and the offset to center it
+        ; useful when the puzzle is cropped due to the screen aspect ratio not being 16:9
+
+        tTipX := slotData.x * this.visibleWidth + this.widthOffset
 
         ; apply low-res adjustment only to left-side arrows
+        ; if (Mod(slot, 2) == 0) {
+        ;     x := this.lowRes ? lowResX : slotData.x
+
+        ;     if (this.lowRes)
+        ;         tTipX += (x - slotData.x) * this.visibleWidth
+        ;     else
         if (Mod(slot, 2) == 0)
-            tTipX := ((this.lowRes ? lowResX : slotData.x) + (debug ? xOffset : 0.004)) * this.scrW
+            tTipX += (debug ? xOffset : 0.004) * this.visibleWidth
+        ; }
 
         tTipY := slotData.y * this.scrH
 

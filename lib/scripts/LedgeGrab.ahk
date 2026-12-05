@@ -185,7 +185,7 @@ RegisterLedgeGrabHotkey(shouldRegister := true, unregisterKey := "") {
     global ledgeGrabEnabled, ledgeGrabKey
     if (ledgeGrabEnabled && ledgeGrabKey) {
         if (shouldRegister) {
-            try Hotkey(CanonicalToRegistration(ledgeGrabKey), ToggleLedgeGrabInProgress, "On")
+            try Hotkey(CanonicalToRegistration(ledgeGrabKey) " Up", ToggleLedgeGrabInProgress, "On")
             catch {
                 MsgBox "Failed to register ledge grab hotkey: " . ledgeGrabKey, "Ledge Grab Hotkey Registration Failed",
                     48
@@ -195,7 +195,7 @@ RegisterLedgeGrabHotkey(shouldRegister := true, unregisterKey := "") {
     } else {
         if (unregisterKey == "")
             unregisterKey := ledgeGrabKey
-        try Hotkey(CanonicalToRegistration(unregisterKey), "Off")
+        try Hotkey(CanonicalToRegistration(unregisterKey) " Up", "Off")
         return true
     }
 

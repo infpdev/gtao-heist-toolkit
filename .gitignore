@@ -11,6 +11,7 @@ __pycache__/
 run_*.py
 dump/
 *.xml
-nuitka_build
 z*.*
 *_old.*
+*build/
+*.dist/

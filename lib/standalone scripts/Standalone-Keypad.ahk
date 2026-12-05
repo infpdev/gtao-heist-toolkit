@@ -5,8 +5,8 @@ global fingerprintMode := 0
 
 init() {
     global heistinstance
-    try Hotkey("~*" CanonicalToRegistration(autoHackKey), standalone_switch_to_auto, "On")
-    try Hotkey("~*" CanonicalToRegistration(manualKey), standalone_switch_to_manual, "On")
+    try Hotkey("~*" CanonicalToRegistration(autoHackKey) " Up", standalone_switch_to_auto, "On")
+    try Hotkey("~*" CanonicalToRegistration(manualKey) " Up", standalone_switch_to_manual, "On")
 
     CreateHeistInstance()
 }

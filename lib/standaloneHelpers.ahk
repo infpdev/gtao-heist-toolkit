@@ -1,6 +1,7 @@
-#Include updateCheck.ahk
 #Include initHotkeys.ahk
+#Include updateCheck.ahk
 #Include commonFuncs.ahk
+#Include commonNoSaveFuncs.ahk
 #Include scripts\NoSave.ahk
 #Include sharedCanonicalHelpers.ahk
 #Include ahk2py_socket.ahk
@@ -18,10 +19,11 @@ SetMouseDelay -1
 SetBatchLines := -1
 
 global scrW := A_ScreenWidth, scrH := A_ScreenHeight
-global hackMode := "idle", hackInProgress := false
+global hackMode := "idle", hackInProgress := false, wipeOutCheckRequired := false
 global fingerprintMode := true, debug := !A_IsCompiled
 global heist := DCH_OR_KORTZ
 global engine := OPENCV_ENGINE
+global NoSavePlus := false ; Disable NoSave+ in standalone mode by default
 
 global cachedFingerprintAnchor := 0, cachedKeypadAnchor := 0, cachedRubioAnchor := 0
 
@@ -61,7 +63,8 @@ try {
 LoadCache()
 initPython()
 
-SetTimer(() => (isFirewallEnabled()), -100)
+SetTimer(() => (isFirewallEnabled()
+InitNoSavePlus()), -100)
 
 ; --- Common Functions ---
 
@@ -93,7 +96,7 @@ standalone_switch_to_manual(*) {
  * Side effects: Updates global heistInstance.
  */
 resetSolver(*) {
-    global heistInstance, hackMode
+    global heistInstance, hackMode, hackInProgress := false
 
     if (cannotUseScriptsWhenGtaNotFocused())
         return
@@ -115,21 +118,35 @@ resetSolver(*) {
 
 ExitScript(*) {
     static showedWarning := false
-    global isShuttingDown := true
+    global isShuttingDown, wipeOutCheckRequired, calibInProgress
 
     if (isGtaRunning()) {
-        if (!isGtaFocused()) {
+        if (!isGtaFocused(true, true)) {
             if (!showedWarning) {
                 ShowCenteredToolTip "Exit hotkey Inactive [GTA Not Focused]", 1
                 SetTimer(() => ToolTip(), -5000)
                 showedWarning := true
             }
             return
+        } else {
+            if (wipeOutCheckRequired) {
+                shouldExit := ShowExitWhileWipeoutStateWarning()
+                if (!shouldExit)
+                    return
+            }
         }
+    }
+
+    if (calibInProgress) {
+        shouldExit := ShowExitWhileCalibratingWarning()
+        if (!shouldExit)
+            return
     }
 
     if (IsObject(heistinstance))
         heistinstance.Destroy()
+
+    isShuttingDown := true
 
     ExitApp
 }
@@ -158,18 +175,27 @@ ResetHackMode(*) {
  * 
  * Side effects: Updates tooltip and calls MakeAllToolTipsClickThrough().
  */
-UpdateGlobalStatus(isHacking, isTimingOut := false, timeoutProgress := 0, force := false, *) {
+UpdateGlobalStatus(isHacking, isTimingOut := false, timeoutProgress := 0, caller := "", force := false, *) {
     static previousStatus := ""
     static unsupportedResolutionText := unsupportedResolution ? "(Unsupported resolution)`n" : ""
-
-    global hackInProgress, readableNoSaveKey, readableManualKey,
-        readableAutoHackKey, readableResetKey, readableTerminateKey, unsupportedResolution
 
     pos := getToolTipPos(toolTipPos)
     x := pos.x
     y := pos.y
 
-    noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
+    global hackInProgress, readableNoSaveKey, readableManualKey, wipeOutCheckRequired,
+        readableAutoHackKey, readableResetKey, readableTerminateKey, unsupportedResolution, calibInProgress
+
+    if (calibInProgress) {
+        ; MsgBox "Cailb true"
+        CustomTooltip("NoSave+ Calibrating", x, y, 20)
+        return
+    }
+
+    if (wipeOutCheckRequired) {
+        noSaveText := "Press " readableNoSaveKey " to check heist wipeout status"
+    } else
+        noSaveText := "Press " readableNoSaveKey " to " (noSave ? "disable" : "enable") " NoSave"
 
     if (isTimingOut) {
         status := "Timeout in " timeoutProgress "s"
@@ -254,37 +280,28 @@ ToggleEngineMode(params := "", info := "", to := "") {
     UpdateGlobalStatus(hackInProgress)
 }
 
-ToggleNoSaveStatus(*) {
+ToggleNoSaveStatus(param1 := '', param2 := '', forWipeoutCheck := false) {
     global noSave
 
-    if (cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
-        return
-    }
-
-    if (!isFirewallEnabled(true)) {
-        MsgBox "Cannot toggle NoSave mode because the firewall is not accessible."
-            . "Please check your firewall settings and try again.",
-            "Firewall Access Error", 48
-        return
+    if (!forWipeoutCheck && cannotToggleNoSaveWhenGtaNotFocused(noSave)) {
+        return false
     }
 
     isNoSaveEnabled := noSave
     if (isNoSaveEnabled) {
         if (DisableNoSaveMode())
             noSave := false
-        else
-            MsgBox "Failed to disable NoSave mode. Please check your firewall settings and try again.",
-                "FIREWALL WARNING", 48
     } else {
-        if (EnableNoSaveMode())
+        if (EnableNoSaveMode(, , forWipeoutCheck))
             noSave := true
-        else
-            MsgBox "Failed to enable NoSave mode. Please ensure you have the necessary permissions and that your firewall supports the required rules.",
-                "FIREWALL WARNING", 48
     }
 
     UpdateGlobalStatus(hackInProgress)
+    return true
+}
 
+ToggleNoSavePlus(*) {
+    global NoSavePlus := !NoSavePlus
 }
 
 clearAllToolTips() {

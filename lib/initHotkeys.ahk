@@ -5,10 +5,12 @@
 global AppDataDir := A_AppData "\vaultOps"
 global settingsBackup := AppDataDir "\zSettings.ini"
 
-if !HasVaultOpsMarkers(DirGetParent(A_ScriptDir))
+global isNoSaveStandalone := InStr(A_ScriptName, "NoSave")
+
+if !HasVaultOpsMarkers(DirGetParent(A_ScriptDir, isNoSaveStandalone))
     global dir := A_ScriptDir
 else
-    global dir := DirGetParent(A_ScriptDir)
+    global dir := DirGetParent(A_ScriptDir, isNoSaveStandalone)
 global iniFile := dir "\zSettings.ini"
 
 EnsureSettingsFile()
@@ -20,6 +22,21 @@ EnsureSettingsFile()
  * Resets to false on exit.
  */
 global noSave := 0
+
+; Boolean state for whether the NoSave patch note has been shown
+global NoSavePatchNoteShown := IniRead(iniFile, "Options", "NoSavePatchNoteShown", false)
+
+; Boolean state for whether the Wipeout state feature note has been shown
+global WipeoutPatchNoteShown := IniRead(iniFile, "Options", "WipeoutPatchNoteShown", false)
+
+; Boolean state for whether the bin file has been deleted to initialize NoSave+
+global NoSavePlus_BinFileReinitialized := IniRead(iniFile, "Options", "NoSavePlus_BinFileReinitialized", false)
+
+; Boolean state for whether the NoSave+ should be enabled
+global NoSavePlus := IniRead(iniFile, "Options", "NoSavePlus", true)
+
+; Boolean state for whether the NoSave+ should be enabled in basic or advanced mode
+global NoSavePlusBasic := IniRead(iniFile, "Options", "NoSavePlusBasic", true)
 
 /** @vaultOps
  *  Boolean state for whether the main scripts are enabled, can be toggled with the assigned hotkey<br>
@@ -140,6 +157,24 @@ global resetKey := NormalizeHotkeyValue(IniRead(iniFile, "Hotkeys", "Reset", "vk
 global terminateKey := NormalizeHotkeyValue(IniRead(iniFile, "Hotkeys", "Terminate", "vk54sc014"), "Terminate",
 "Hotkeys")
 
+; Heist wipeout flag offset (in decimal) for GTA V Enhanced
+global WFEnhanced := IniRead(iniFile, "WipeoutFlags", "WFEnhanced", 0)
+
+; Heist wipeout flag offset (in decimal) for GTA V Legacy
+global WFLegacy := IniRead(iniFile, "WipeoutFlags", "WFLegacy", 0)
+
+; Heist wipeout flag offset array (in decimal) for GTA V Enhanced, used for potential wipeout detection
+global PWFEnhanced := CsvToArray(IniRead(iniFile, "WipeoutFlags", "PWFEnhanced", ""))
+
+; Heist wipeout flag offset array (in decimal) for GTA V Legacy, used for potential wipeout detection
+global PWFLegacy := CsvToArray(IniRead(iniFile, "WipeoutFlags", "PWFLegacy", ""))
+
+; Blacklisted wipeout flag offset array (in decimal) for GTA V Enhanced, used for potential wipeout detection
+global BWFEnhanced := CsvToMap(IniRead(iniFile, "WipeoutFlags", "BWFEnhanced", ""))
+
+; Blacklisted wipeout flag offset array (in decimal) for GTA V Legacy, used for potential wipeout detection
+global BWFLegacy := CsvToMap(IniRead(iniFile, "WipeoutFlags", "BWFLegacy", ""))
+
 global debug := !A_IsCompiled
 
 CreateDefaultSettings() {
@@ -166,7 +201,9 @@ CreateDefaultSettings() {
         . "; Vertical offset (in pixels) applied to the tooltip from the selected anchor position`n"
         . "ToolTipYOffset=0`n"
         . "; Shows a green NoSave tooltip while NoSave is enabled.`n"
-        . "NoSaveTooltip=1`n`n"
+        . "NoSaveTooltip=1`n"
+        . "; Tries to toggle NoSave automatically when the heist wipeout state changes.`n"
+        . "NoSavePlus=1`n`n"
         . "; ---------------------------`n"
         . "; The hotkeys are in canonical format: vkHHscSSS (e.g., vkDDsc01B for Right Bracket key)`n"
         . "; Please use the vaultOps GUI to change these hotkeys,`n"
@@ -194,7 +231,12 @@ CreateDefaultSettings() {
         . "Reset=vk52sc013`n`n"
         . "; Terminate the script completely (For standalone scripts only).`n"
         . "; (vk54sc014) Physical key: T`n"
-        . "Terminate=vk54sc014`n`n",
+        . "Terminate=vk54sc014`n`n"
+        . "; === NoSave+ wipeout flags.. Please don't change these === `n"
+        . "[WipeoutFlags]`n"
+        . "WFEnhanced=0`n"
+        . "WFLegacy=0`n"
+        ,
         iniFile
     )
 }

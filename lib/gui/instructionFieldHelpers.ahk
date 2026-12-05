@@ -8,7 +8,7 @@
     UpdateNoSaveInstrText() {
         global instrNoSave, noSaveKey, txtNoSaveInstr
         hotKeyTextNoSave := " Press " CanonicalToDisplay(noSaveKey) " to toggle. " .
-        '<a href="https://infpdev.netlify.app?vaultOps=4">Tutorial</a>'
+        '<a href="https://infpdev.netlify.app?vaultOps=4">Tutorials</a>'
         if IsSet(txtNoSaveInstr)
             txtNoSaveInstr.Text := instrNoSave hotKeyTextNoSave
     }
@@ -52,6 +52,36 @@
         hotKeyTextMode := ""
         if IsSet(txtModeInstr)
             txtModeInstr.Text := instrMode hotKeyTextMode
+    }
+
+    UpdateNoSavePlusModeText() {
+        global NoSavePlusBasic, txtNoSavePlusBasic, txtNoSavePlusAdvanced,
+            picNoSavePlusType, staticFolder
+
+        if IsSet(txtNoSavePlusBasic)
+            txtNoSavePlusBasic.Opt("c" (NoSavePlusBasic ? "c648f64" : "White"))
+        if IsSet(txtNoSavePlusAdvanced)
+            txtNoSavePlusAdvanced.Opt("c" (!NoSavePlusBasic ? "c648f64" : "White"))
+        if IsSet(picNoSavePlusType)
+            picNoSavePlusType.Value := NoSavePlusBasic ? staticFolder "\toggle.png" : staticFolder "\toggleFlipped.png"
+    }
+
+    SetNoSavePlusTypeVisibility(enabled) {
+        global txtNoSavePlusInstr, txtNoSavePlusModeLabel, txtNoSavePlusBasic,
+            txtNoSavePlusAdvanced, picNoSavePlusType, picNoSavePlusReset
+
+        if IsSet(txtNoSavePlusInstr)
+            txtNoSavePlusInstr.Visible := !enabled
+        if IsSet(txtNoSavePlusModeLabel)
+            txtNoSavePlusModeLabel.Visible := enabled
+        if IsSet(txtNoSavePlusBasic)
+            txtNoSavePlusBasic.Visible := enabled
+        if IsSet(txtNoSavePlusAdvanced)
+            txtNoSavePlusAdvanced.Visible := enabled
+        if IsSet(picNoSavePlusType)
+            picNoSavePlusType.Visible := enabled
+        if IsSet(picNoSavePlusReset)
+            picNoSavePlusReset.Visible := enabled
     }
 
     UpdateEngineInstrText() {

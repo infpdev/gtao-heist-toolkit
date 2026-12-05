@@ -2,12 +2,8 @@
 
 [![GitHub release](https://img.shields.io/github/v/release/infpdev/gtao-heist-toolkit?style=for-the-badge)](https://github.com/infpdev/gtao-heist-toolkit/releases/latest) [![Downloads](https://img.shields.io/github/downloads/infpdev/gtao-heist-toolkit/total?style=for-the-badge)](https://github.com/infpdev/gtao-heist-toolkit/releases/latest) [![Buy me a coffee](https://img.shields.io/badge/Feed-My%20Cat-ff69b4?style=for-the-badge&logo=githubsponsors)](https://github.com/sponsors/infpdev)
 
-> "Because remembering fingerprints was more annoying than writing a script xd"
-
-> An automation tool for GTA Online heist puzzles, built with AutoHotkey v2<br>
-> An upgraded version of the standalone script **"GTA Casino Solver v2"**<br>
-> Now supports all 16:9, 16:10, and 21:9 (ultrawide) monitors through the OpenCV detection engine
-
+> [!NOTE]
+>  VaultOps is now in maintenance. No further features are planned, but existing functionality will continue to be maintained. Bug reports are still welcome!
 
 <br>
 <p align="center"><b>Video Tutorials</b></p>
@@ -66,10 +62,11 @@ This repository includes:
   - [What This Script Is (and Isn't)](#what-this-script-is-and-isnt)
   - [Requirements](#requirements)
   - [⚠️ Disclaimer](#️-disclaimer)
-  - [Quick Start](#quick-start)
+  - [How to Use VaultOps](#how-to-use-vaultops)
     - [Plug and Play (TL;DR)](#plug-and-play-tldr)
   - [Detailed Toolkit Usage](#detailed-toolkit-usage)
-    - [NoSave](#nosave)
+    - [NoSave+](#nosave)
+      - [NoSave Tutorials](#nosave-tutorials)
     - [Ledge Grab Automation](#ledge-grab-automation)
     - [Fingerprint / Keypad solvers](#fingerprint--keypad-solvers)
     - [Hotkeys \& Controls](#hotkeys--controls)
@@ -82,7 +79,7 @@ This repository includes:
     - [Key Components](#key-components)
   - [License \& Attribution](#license--attribution)
   - [Support the project ᓚᘏᗢ](#support-the-project-ᓚᘏᗢ)
-  - [TODO](#todo)
+  - [Milestones](#milestones)
 
 ## Features
 
@@ -90,11 +87,11 @@ This repository includes:
 - Auto-solves the **Cayo Perico Fingerprint Cloner** puzzle
 - Automates the **Buffered Ledge Grab** glitch, primarily used in the Diamond Casino heist
 - Supports both **AHK-based** and **OpenCV-based** detection methods
-- Supports all common **16:9**, **16:10** and **21:9 (ultrawide)** resolutions
-- Enhanced **NoSave** — Automatically enables the firewall when needed and disables NoSave on exit
-- Manual and auto solving modes
+- Supports all common **5:4**, **16:9**, **16:10** and **21:9 (ultrawide)** resolutions
+- Enhanced **NoSave** — Automatically detects wipeout states, warns when a heist is unsafe to replay, or when NoSave is not working properly
+- **Manual** and **auto** solving modes
 - **Discord Rich Presence** support — shows your current activity with randomly selected heist-themed status messages
-- GUI app with labels/tooltips and customizable hotkeys — designed for non-technical users
+- **GUI app** with labels/tooltips and customizable hotkeys — designed for non-technical users
 
 ## What This Script Is (and Isn't)
 
@@ -144,7 +141,7 @@ Everything runs externally, similar to a macro tool, with a GUI designed for eas
 - **60 FPS** or more *(required only for Buffered Ledge Grab Automation)*
 - The game should be running in **Borderless Fullscreen** or **Borderless Windowed** mode  
 - **Supported resolutions**
-  - Supports all common **16:9**, **16:10**, and **21:9 ultrawide** resolutions
+  - Supports all common **5:4**, **16:9**, **16:10**, and **21:9 (ultrawide)** resolutions
 - **Internet connection** *(optional)*  
   - Used only for update checks  
   - No data is collected or sent externally  
@@ -164,14 +161,14 @@ Use responsibly, and keep in mind that some features may not align with Rockstar
 
 Provided as-is, with no guarantees.
 
-## Quick Start
+## How to Use VaultOps
 
 > 🔍 VirusTotal scan (for transparency only. AutoHotkey automation tools are commonly flagged by heuristic engines):
-> https://www.virustotal.com/gui/file/92b9e15476b4a55114ebb839e75f18d6923b03ea2973f56933cd74222b678158
+> https://infpdev.netlify.app/?vt=vaultOps
 
 
 <p align="center">
-  <img src="lib/static/vaultOpsUI.png" width="100%" style="max-width: 800px;" alt="VaultOps Main Interface">
+  <img src="lib/static/vaultOpsUI.png" width="100%" style="max-width: 800px;" alt="VaultOps UI">
 </p>
 
 ### Plug and Play (TL;DR)
@@ -194,37 +191,60 @@ Provided as-is, with no guarantees.
 > </p>
 
 ## Detailed Toolkit Usage
-### NoSave
+### NoSave+
 
-- Allows you to replay the heist by preventing the game from saving  
+- Allows you to replay heists by preventing the game from saving your progress
+- Auto-detects if your heist is safe to replay, and warns you if it isn't
 
 **How to use:**
+
 > [!IMPORTANT]
+>
 > **One-Time Setup**
 >
-> After completing your heist setups, force a save → switch to Story Mode → return to GTA Online.
+> After completing your heist setups, force a save with NoSave disabled → switch to Story Mode → return to GTA Online.
+>
+> **New Flow:** Run VaultOps before starting the heist → check the heist state and kill GTA if it's already unsafe → enable NoSave → complete the heist → switch to Story Mode → disable NoSave → return to GTA Online → force a save → switch to Story Mode again → return to GTA Online → if the heist state is still unsafe, kill GTA before replaying.
+>
+> **Wipeout State:** It's a state that will reset your heist if you replay it without clearing it first. Whenever your heist is in *Wipeout State*, you will see the main tooltip show "Heist state: Unsafe".
 
 <br>
 
-1. Enable **NoSave** either from the app, or using the hotkey, which is `]` by default, during the heist
-2. Make sure it is active **before the payment cutscene**  
-3. After returning to freeroam, switch to **Story Mode** while keeping NoSave enabled
-4. Once Story Mode loads, disable **NoSave**
-5. Return to **GTA Online**
-6. Force a save by pressing **Alt + F4**, then press **ESC** to cancel the quit prompt
-7. Switch to **Story Mode** (without enabling NoSave this time), then return to **GTA Online**. The heist can now be replayed without setups
+1. Run the script **before starting the heist**, so that NoSave+ can check for wipeout state and show you the heist state. If you start the script after starting the heist, NoSave+ may require force-closing the game to clear the wipeout state, which may be inconvenient.
+
+2. Enable **NoSave** either from the app or using the hotkey, which is `]` by default, during the heist.
+
+3. Make sure NoSave is enabled **before the payment cutscene**.
+
+4. After receiving the payment and returning to freeroam, switch to **Story Mode** while keeping NoSave enabled.
+
+5. Once Story Mode loads, disable **NoSave**.
+
+6. Return to **GTA Online**.
+
+   - For missions like **Dr. Dre**, **Cluckin' Bell**, etc., you can safely replay the heist without performing the additional Story Mode transition described below.
+   - For **Cayo Perico**, **Diamond Casino**, and **Kortz Center**, continue with the steps below.
+
+7. Force a save by pressing **Alt + F4**, then press **ESC** to cancel the quit prompt.
+
+8. Switch to **Story Mode** (without enabling NoSave this time), then return to **GTA Online**.
+
+   - The main tooltip should show "**Heist state: Safe**" after the additional Story Mode transition, indicating that your heist is safe to replay.
+   - If it still says "**Heist state: Unsafe**", follow the next step.
+
+9. If the tooltip shows "**Heist state: Unsafe**", simply switch to vaultOps and click on the **Kill GTA V** button. It will close GTA and clear the wipeout state. You can then restart GTA V and replay the heist.
 
 <br>
 
 **FAQ**
 
-</details>
-
 <details>
+
 <summary>I've already done my heist using the old method, can I still use this new method?</summary>
 
-The old method is where you switch to **Story Mode once** and replay the heist immediately.. The new method requires a **force-save** and an **extra switch to Story Mode**.
-So NO. Don't use the new method right away. Finish / replay some other heist, AS A HOST, using the new method before you replay the heist again. Otherwise, you'll 100% lose the heist and end up wondering what went wrong.
+The old method is where you switch to **Story Mode once** and replay the heist immediately. The new method requires a **force-save** and an **extra switch to Story Mode**.
+
+So no. Before using the new method, run VaultOps and click the **Kill GTA V** button to clear the existing wipeout state. You can then replay the heist using the new method.
 
 </details>
 
@@ -240,6 +260,8 @@ Yes. Other players can join the heist normally, but only the host should enable 
 
 Most players enable NoSave a few seconds before reaching the buyer/destination, but you can also enable it at any point during the heist.
 
+If NoSave+ is enabled, you will see the tooltip show "**Heist state: Unsafe**" near the end of the heist. You can enable NoSave at any point after that, but make sure to enable it **before the payment cutscene**.
+
 </details>
 
 <details>
@@ -252,11 +274,14 @@ No. The one-time setup is only needed to make sure your setups are saved before 
 <details>
 <summary>I lost my heist. What did I do wrong?</summary>
 
-If you've already done a heist using the old replay method, complete any other heist as the host using the new replay method before replaying this one. Otherwise, you'll lose the heist.
+It is highly likely that you forgot to force a save after completing your heist setups. Make sure you do the one-time setup before using NoSave for the first time. After that, you can replay the heist as many times as you want without repeating it
 
 </details><br>
 
-**Post-Patch Tutorial:** https://youtu.be/6ZYJPmXAMu4
+#### NoSave Tutorials
+
+- **Post-Patch Tutorial:** https://youtu.be/6ZYJPmXAMu4
+- **NoSave+ Basic Tutorial:** https://youtu.be/iGS-IDx31I0
 
 **Behavior:**
 - Works by temporarily blocking network communication  
@@ -369,8 +394,9 @@ All hotkeys are customizable.
 | Option | Description | Notes |
 |---|---|---|
 | Tooltip Position | Choose where the main VaultOps tooltip appears on the screen | Supports six screen positions: Top-Left, Top-Right, Bottom-Left, Bottom-Right, Center-Left, Center-Right |
-| Tooltip Y Offset | Adjust the vertical position of status tooltips | Useful for avoiding overlap with in-game HUD elements or display burn-in. |
-| NoSave Tooltip | Enables an always-on-top tooltip for NoSave status | Displays a green tooltip at the top center when NoSave is active. |
+| Tooltip Y Offset | Adjust the vertical position of status tooltips | Useful for avoiding overlap with in-game HUD elements or display burn-in |
+| NoSave+ | Detects wipeout states and warns when needed | Performs additional wipeout checks for Cayo Perico, Diamond Casino, and Kortz Center. Other missions such as Dr. Dre and Cluckin' Bell do not require the additional check. A toggle button lets you switch between the Basic and Advanced modes. Basic mode is recommended for new users. |
+| NoSave Tooltip | Enables an always-on-top tooltip for NoSave status | Displays a green tooltip at the top center when NoSave is active |
 | Debug Mode | Enables debug mode for troubleshooting | Shows extra debug tooltips for troubleshooting / bug reporting |
 
 ### Title Bar Controls
@@ -452,7 +478,7 @@ Want to run or modify the project locally? Follow these steps:
 ## Architecture
 
 ```
-_src/
+vaultOps/
 │
 ├─ 1920x1080/, 1600x900/, 1366x768/   # Legacy AHK template assets for supported 16:9 resolutions
 │
@@ -499,7 +525,9 @@ _src/
 │  ├─ autoUpdate.ahk                  # Auto-update helper for minor patch releases
 │  ├─ checkResolution.ahk             # Resolution detection and fallback handling
 │  ├─ commonFuncs.ahk                 # Shared utilities for the Toolkit and Standalone scripts
+│  ├─ commonNoSaveFuncs.ahk           # Shared NoSave utilities for the Toolkit and Standalone scripts
 │  ├─ initHotkeys.ahk                 # Hotkey registration + event binding
+│  ├─ noSavePlus.ahk                  # NoSave+ logic for the Toolkit
 │  ├─ pureCommonFuncs.ahk             # Shared utilities for the Toolkit and Standalone scripts (no global dependencies)
 │  ├─ sharedCanonicalHelpers.ahk      # Canonical hotkey conversion helpers
 │  ├─ standaloneHelpers.ahk           # Shared helpers for standalone builds
@@ -539,6 +567,8 @@ _src/
 - `sharedCanonicalHelpers.ahk` — Canonical hotkey formatting/helpers
 - `standaloneHelpers.ahk` — Shared helpers for standalone builds
 - `pureCommonFuncs.ahk` — Shared utilities for the Toolkit and Standalone scripts (no global dependencies)
+- `commonNoSaveFuncs.ahk` — Shared NoSave utilities for the Toolkit and Standalone scripts
+- `NoSavePlus.ahk` — NoSave+ logic to detect wipeout states and replay safety
 - `updateCheck.ahk` — Version checking and update notifications
 - `standaloneUpdate.ahk` — Auto-updater for standalone scripts
 
@@ -568,8 +598,6 @@ This project builds upon existing ideas and implementations in the community:
 
 - **Fingerprint / Keypad detection:** Inspired by  
   https://github.com/gbs0/gta_casino_solver
-
-- **OpenCV:** Inspired by VKit (https://github.com/ItsCEED/vkit-toolbox)
 
 This project extends those implementations with:
 - Automatic solving algorithms
@@ -611,10 +639,11 @@ here's a car for reading this far **C:**
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⠲⠴⠶⠚⠓⠒⠒⠉⠉⡉⠉⢁⠀⣀⡀⠀⠀⠀
 ```
 
-## TODO
-- [x] Add automatic updates for minor patches - [v3.5](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v3.5.0)
-- [x] Add support for ultrawide (21:9) resolutions - [v4](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.0.0)
-- [x] Add full compatibility with GTA Legacy - [v4.20.69](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.20.69)
-- [x] Add support for Kortz Center puzzles - [v4.69.67](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.69.67)
-- [x] Add Discord Rich Presence support - [v4.69.69](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.69.69)
-- [x] Add GUI to edit zSettings.ini without manually editing the file - [v4.169.0](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.169.1)
+## Milestones
+- [x] Automatic updates for minor patches - [v3.5](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v3.5.0)
+- [x] Support for ultrawide (21:9) resolutions - [v4](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.0.0)
+- [x] Full compatibility with GTA Legacy - [v4.20.69](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.20.69)
+- [x] Support for Kortz Center puzzles - [v4.69.67](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.69.67)
+- [x] Discord Rich Presence support - [v4.69.69](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.69.69)
+- [x] GUI to edit zSettings.ini and support for 16:10 screens - [v4.169.67](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.169.67)
+- [x] Improved NoSave (NoSave+) with wipeout state detection - [v4.267.0](https://github.com/infpdev/gtao-heist-toolkit/releases/tag/v4.267.0-beta)

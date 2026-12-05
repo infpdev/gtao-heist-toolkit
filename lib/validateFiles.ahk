@@ -1,7 +1,7 @@
 validataFiles(dir, isCompiled := A_IsCompiled) {
     appDir := dir
 
-    ShowCenteredToolTip "Validating files"
+    ShowCenteredToolTip "Validating files", 17
 
     if (
         !InStr(FileExist(appDir "\1366x768"), "D") ||

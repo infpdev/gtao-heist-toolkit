@@ -3,7 +3,6 @@ import os
 import cv2
 import numpy as np
 from helpers import prepare_image, resolve_dump_dir
-from PIL import Image
 
 TARGETS = [
     (907, 331, 1562, 431),
@@ -30,15 +29,15 @@ SCAN = [
 
 def _find_match_index(scan_part: np.ndarray, target_parts: list) -> int:
     """Return the index of the best matching target part, or -1 if none."""
-    
+
     threshold = 0.80
 
     for i, target_part in enumerate(target_parts):
         res = cv2.matchTemplate(target_part, scan_part, cv2.TM_CCOEFF_NORMED)
-        
+
         if cv2.minMaxLoc(res)[1] >= threshold:
             # print(cv2.minMaxLoc(res)[1])  # Debug: print the max correlation value
-            
+
             return i
     # print(cv2.minMaxLoc(res)[1])  # Debug: print the max correlation value
 
@@ -50,10 +49,10 @@ def _dump_debug_image(image, debug_overlay, filename):
     dump_dir = resolve_dump_dir()
     os.makedirs(dump_dir, exist_ok=True)
     filepath = os.path.join(dump_dir, filename)
-    
-    # debug_overlay is already RGB, so save it directly
-    pil_img = Image.fromarray(debug_overlay)
-    pil_img.save(filepath)
+
+    # Convert RGB → BGR for OpenCV save
+    debug_overlay_bgr = cv2.cvtColor(debug_overlay, cv2.COLOR_RGB2BGR)
+    cv2.imwrite(filepath, debug_overlay_bgr)
 
 
 def get_cayo_prints(image=None, debug=False, should_capture_window=False):
@@ -63,16 +62,11 @@ def get_cayo_prints(image=None, debug=False, should_capture_window=False):
     - solution: signed click offsets for each row
     - cursor_row: 1-based selected row, or -1 if unknown
     """
+    image = prepare_image(
+        image=image, scale=1.0, should_capture_window=should_capture_window
+    )
     if image is None:
-        image = prepare_image(scale=1.0, should_capture_window=should_capture_window)
-    else:
-        if not isinstance(image, np.ndarray):
-            image = np.array(image)
-
-        if image.ndim == 3 and image.shape[2] == 4:
-            image = image[:, :, :3]
-
-        image = prepare_image(scale=1.0, image=image, should_capture_window=should_capture_window)
+        return {"solution": [], "cursor_row": -1}
 
     # Prepare target parts (right side)
     target_parts = []
@@ -87,7 +81,7 @@ def get_cayo_prints(image=None, debug=False, should_capture_window=False):
     brightest_row = -1
     brightest_value = -1.0
     debug_overlay = np.copy(image) if debug else None
-    
+
     for row_idx, (x1, y1, x2, y2) in enumerate(SCAN):
         scan_part = image[y1:y2, x1:x2]
         scan_gray = cv2.cvtColor(scan_part, cv2.COLOR_RGB2GRAY)
@@ -121,10 +115,22 @@ def get_cayo_prints(image=None, debug=False, should_capture_window=False):
             cv2.rectangle(debug_overlay, (x1, y1), (x2, y2), (0, 255, 0), 2)
             # Draw matched index text
             if matched_idx != -1:
-                label = f"Row {row_idx + 1}: Match {matched_idx + 1} S={brightest_value:.1f}" if brightest_row == row_idx + 1 else f"Row {row_idx + 1}: Match {matched_idx + 1}"
+                label = (
+                    f"Row {row_idx + 1}: Match {matched_idx + 1} S={brightest_value:.1f}"
+                    if brightest_row == row_idx + 1
+                    else f"Row {row_idx + 1}: Match {matched_idx + 1}"
+                )
             else:
                 label = f"Row {row_idx + 1}: No Match"
-            cv2.putText(debug_overlay, label, (x1, y1 - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
+            cv2.putText(
+                debug_overlay,
+                label,
+                (x1, y1 - 5),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (255, 255, 255),
+                2,
+            )
 
         if matched_idx == -1:
             signed_clicks.append(0)
@@ -136,7 +142,7 @@ def get_cayo_prints(image=None, debug=False, should_capture_window=False):
         if offset == 0:
             signed = 0
         elif offset <= 4:
-            signed = int(offset)   # positive = right
+            signed = int(offset)  # positive = right
         else:
             signed = -int(8 - offset)  # negative = left
 

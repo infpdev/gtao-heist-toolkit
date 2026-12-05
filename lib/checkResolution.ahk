@@ -20,7 +20,9 @@ targetW := nearestRes[1]
 targetH := nearestRes[2]
 
 ; parent folder
-global dir := DirGetParent(A_ScriptDir)
+if (!IsSet(dir))
+    global dir := DirGetParent(A_ScriptDir)
+
 if (dir = "")
     dir := A_ScriptDir
 
@@ -55,13 +57,23 @@ checkResolution() {
     aspectRatio := A_ScreenWidth / A_ScreenHeight
 
     ; Check aspect ratio (16:9 ≈ 1.777...)
-    is16to9 := (aspectRatio > 1.75 && aspectRatio < 1.80)
+    global is16to9 := (aspectRatio > 1.75 && aspectRatio < 1.80)
 
     ; Check for 16:10 aspect ratio (~1.6)
-    is16to10 := (aspectRatio > 1.58 && aspectRatio < 1.63)
+    global is16to10 := (aspectRatio > 1.58 && aspectRatio < 1.63)
+
+    ; Check for 5:4 aspect ratio (~1.25)
+    global is5to4 := (aspectRatio > 1.23 && aspectRatio < 1.27)
 
     ; Check for ultrawide 21:9 aspect ratio (~2.333...)
-    is21to9 := (aspectRatio > 2.05 && aspectRatio < 2.4)
+    global is21to9 := (aspectRatio > 2.05 && aspectRatio < 2.4)
+
+    if (is5to4) {
+        unsupportedResolution := false
+        higherRes := false
+        engine := OPENCV_ENGINE
+        return
+    }
 
     if (is16to10 && A_ScreenWidth >= 1900) {
         unsupportedResolution := false

@@ -4,11 +4,11 @@ import sys
 import traceback
 
 import cv2
+import mss
 import numpy as np
 import win32gui
 import win32ui
-from gta_helpers import get_gta, write_crash_log
-from PIL import Image, ImageDraw, ImageGrab
+from gta_helpers import get_gta, get_gta_monitor, write_crash_log
 
 dpi_awareness_set = False
 
@@ -38,7 +38,13 @@ def resolve_dump_dir():
 
 def prepare_detection_image(scale=1.0, img=None):
     if img is None:
-        img = np.array(ImageGrab.grab())
+        with mss.mss() as sct:
+            # Capture the entire screen
+            monitor = get_gta_monitor(sct) or sct.monitors[1]  # Primary monitor
+            screenshot = sct.grab(monitor)
+            img = np.array(screenshot)
+            # mss returns BGRA, convert to RGB
+            img = cv2.cvtColor(img, cv2.COLOR_BGRA2RGB)
 
     h, w = img.shape[:2]
     aspect = w / h
@@ -53,27 +59,27 @@ def prepare_detection_image(scale=1.0, img=None):
         x1 = (w - target_w) // 2
         x2 = x1 + target_w
         img = img[:, x1:x2]
-        
-    # 16:10 (taller than 16:9) -> add black borders to the sides
+
+    # 16:10 / 5:4 (taller than 16:9) -> add black borders to the sides
     elif aspect < target_aspect:
         # Calculate how much width we need to add to reach 16:9
         new_w = int(h * target_aspect)
         pad_total = new_w - w
-        
+
         if pad_total > 0:
             pad_left = pad_total // 2
             # pad_right = pad_total - pad_left
-            
+
             # Create black canvas (16:9)
             canvas = np.zeros((h, new_w, img.shape[2]), dtype=img.dtype)
-            
+
             # Place original image in the center
-            canvas[:, pad_left:pad_left + w] = img
-            
+            canvas[:, pad_left : pad_left + w] = img
+
             img = canvas
 
     # If exactly 16:9, no changes needed
-    
+
     # normalize to virtual 1920x1080
     img = cv2.resize(img, (int(1920 * scale), int(1080 * scale)))
 
@@ -86,18 +92,53 @@ def dump_debug_image(search_img: np.ndarray, debug_regions) -> None:
 
     output_path = os.path.join(resolve_dump_dir(), "anchorDebug.png")
 
+    # Create a copy of the image to draw on
     if len(search_img.shape) == 2:
-        canvas = Image.fromarray(search_img.astype(np.uint8), mode="L").convert("RGB")
+        # Grayscale -> convert to RGB (3 channels)
+        canvas = cv2.cvtColor(search_img.astype(np.uint8), cv2.COLOR_GRAY2RGB)
     else:
-        canvas = Image.fromarray(search_img.astype(np.uint8), mode="RGB")
+        canvas = search_img.astype(np.uint8).copy()
 
-    draw = ImageDraw.Draw(canvas)
+    # Color mapping for string names to BGR (OpenCV format)
+    color_map = {
+        "red": (0, 0, 255),
+        "green": (0, 255, 0),
+        "blue": (255, 0, 0),
+        "yellow": (0, 255, 255),
+        "cyan": (255, 255, 0),
+        "magenta": (255, 0, 255),
+        "white": (255, 255, 255),
+        "black": (0, 0, 0),
+        "orange": (0, 165, 255),
+        "purple": (128, 0, 128),
+        "lime": (0, 255, 0),
+    }
+
     for label, region, color in debug_regions:
         x1, y1, x2, y2 = [int(v) for v in region]
-        draw.rectangle((x1, y1, x2, y2), outline=color, width=2)
-        draw.text((x1 + 4, max(0, y1 - 12)), label, fill=color)
 
-    canvas.save(output_path)
+        # Get BGR color (default to white if color name not found)
+        bgr_color = color_map.get(color.lower(), (255, 255, 255))
+
+        # Draw rectangle
+        cv2.rectangle(canvas, (x1, y1), (x2, y2), bgr_color, 2)
+
+        # Draw label text with black outline for visibility
+        text_x = x1 + 4
+        text_y = max(0, y1 - 12)
+
+        # Black outline
+        cv2.putText(
+            canvas, label, (text_x, text_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3
+        )
+        # Colored text
+        cv2.putText(
+            canvas, label, (text_x, text_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, bgr_color, 1
+        )
+
+    # Convert RGB to BGR for OpenCV save
+    canvas_bgr = cv2.cvtColor(canvas, cv2.COLOR_RGB2BGR)
+    cv2.imwrite(output_path, canvas_bgr)
 
 
 def is_black_area_present_ledge_grab(
